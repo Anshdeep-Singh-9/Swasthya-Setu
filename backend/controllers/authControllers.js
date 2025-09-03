@@ -3,6 +3,7 @@ import { add_patient_profile } from "../models/patient.js";
 import { add_doctor_profile } from "../models/doctor.js";
 
 const signupPatient = async (req, res) => {
+	//This is to check if everything is still working!
   try {
     const { email, password, firstName, lastName, gender = null, age = null, phone_no = null } = req.body;
     if (!email || !password) return res.status(400).json({ error: "email and password are required" });

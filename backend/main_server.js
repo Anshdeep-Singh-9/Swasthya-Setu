@@ -2,15 +2,22 @@ import express from "express";
 import cors from "cors";
 import { createClient } from '@supabase/supabase-js'
 import dotenv from 'dotenv';
+import multer from "multer"
+
 dotenv.config();
 
 const app= express();
 
+import auth from "./routes/auth.js"
+import profile_manager from "./routes/profile.js"
+
 app.use(cors());
 app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+const upload= multer();
 
-import auth from "./routes/auth.js"
+app.use("/profile/docs", profile_manager);
+
+app.use(express.urlencoded({ extended: true }));
 
 app.use("/auth", auth);
 app.get("/", (req, res) => {

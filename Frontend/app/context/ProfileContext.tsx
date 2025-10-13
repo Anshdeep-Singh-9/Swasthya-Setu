@@ -1,87 +1,165 @@
+// frontend/app/context/ProfileContext.tsx
+
 "use client";
 
-import React, { createContext, useContext, useState, ReactNode } from 'react';
-import { useToast } from "@/hooks/use-toast"; // Corrected import path
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useToast } from "@/hooks/use-toast";
+import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'; // This is needed here if you want to perform actions with the client within the context.
 
-// Define the shape of the profile data
-interface ProfileData {
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone: string;
-  dob: string;
-  address: string;
-  city: string;
-  state: string;
-  pincode: string;
-  profilePic: string; // Can be a URL or a base64 string
+interface User {
+    id: string;
+    email: string;
 }
 
-// Define the shape of the context's value
+interface ProfileData {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    dob: string;
+    address: string;
+    city: string;
+    state: string;
+    pincode: string;
+    profilePic: string;
+}
+
 interface ProfileContextType {
-  profileData: ProfileData;
-  updateProfileData: (updates: Partial<ProfileData>) => void;
-  saveProfile: () => void;
-  isDirty: boolean;
+    profileData: ProfileData;
+    updateProfileData: (updates: Partial<ProfileData>) => void;
+    saveProfile: () => Promise<void>;
+    resetProfileData: () => void; // New function to reset changes
+    isDirty: boolean;
 }
 
 const ProfileContext = createContext<ProfileContextType | undefined>(undefined);
 
-// Set the initial state for the profile
 const initialProfileData: ProfileData = {
-  firstName: "John",
-  lastName: "Doe",
-  email: "john.doe@example.com",
-  phone: "+91 98765 43210",
-  dob: "1990-05-15",
-  address: "123 Health St.",
-  city: "Wellness City",
-  state: "State of Calm",
-  pincode: "123456",
-  profilePic: "",
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    dob: "",
+    address: "",
+    city: "",
+    state: "",
+    pincode: "",
+    profilePic: "",
 };
 
-// Create the provider component that will wrap parts of your app
-export const ProfileProvider = ({ children }: { children: ReactNode }) => {
-  const [profileData, setProfileData] = useState<ProfileData>(initialProfileData);
-  const [isDirty, setIsDirty] = useState(false);
-  const { toast } = useToast();
+export const ProfileProvider = ({ children, user }: { children: ReactNode, user: User | null }) => {
+    const [profileData, setProfileData] = useState<ProfileData>(initialProfileData);
+    const [lastSavedData, setLastSavedData] = useState<ProfileData>(initialProfileData); // New state to hold last saved data
+    const [isDirty, setIsDirty] = useState(false);
+    const { toast } = useToast();
+    const supabase = createClientComponentClient();
 
-  // Function to update profile data and mark changes as dirty
-  const updateProfileData = (updates: Partial<ProfileData>) => {
-    setProfileData(prev => ({ ...prev, ...updates }));
-    if (!isDirty) {
-      setIsDirty(true);
-    }
-  };
+    useEffect(() => {
+        const fetchProfile = async () => {
+            if (user && user.id) {
+                try {
+                    const response = await fetch("http://localhost:5000/api/patient/get_profile", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ uid: user.id }),
+                    });
 
-  // Function to save changes
-  const saveProfile = () => {
-    // In a real application, you would make an API call here.
-    console.log("Saving profile data:", profileData);
-    
-    setIsDirty(false);
-    toast({
-      title: "Profile Saved!",
-      description: "Your information has been successfully updated.",
-    });
-  };
+                    if (response.ok) {
+                        const data = await response.json();
+                        const fetchedData = {
+                            firstName: data.firstName || "",
+                            lastName: data.lastName || "",
+                            email: data.email || "",
+                            phone: data.phone_no || "", // Corrected to use phone_no from the backend
+                            dob: data.dob || "",
+                            address: data.address || "",
+                            city: data.city || "",
+                            state: data.state || "",
+                            pincode: data.pincode || "",
+                            profilePic: data.profilePic || "",
+                        };
+                        setProfileData(fetchedData);
+                        setLastSavedData(fetchedData); // Save the fetched data as the initial "last saved" state
+                    } else {
+                        console.error("Failed to fetch profile:", await response.json());
+                    }
+                } catch (error) {
+                    console.error("Error fetching profile:", error);
+                }
+            }
+        };
+        fetchProfile();
+    }, [user]);
 
-  const value = { profileData, updateProfileData, saveProfile, isDirty };
+    const updateProfileData = (updates: Partial<ProfileData>) => {
+        setProfileData(prev => ({ ...prev, ...updates }));
+        if (!isDirty) {
+            setIsDirty(true);
+        }
+    };
 
-  return (
-    <ProfileContext.Provider value={value}>
-      {children}
-    </ProfileContext.Provider>
-  );
+    const saveProfile = async () => {
+        if (!user || !user.id) {
+            toast({ title: "Authentication Error", description: "You must be logged in to save your profile.", variant: "destructive" });
+            return;
+        }
+        try {
+            const response = await fetch("http://localhost:5000/api/patient/update_profile", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    uid: user.id,
+                    updatedData: {
+                        firstName: profileData.firstName,
+                        lastName: profileData.lastName,
+                        email: profileData.email,
+                        phone_no: profileData.phone,
+                        age: profileData.age,
+                        gender: profileData.gender,
+                        dob: profileData.dob,
+                        address: profileData.address,
+                        city: profileData.city,
+                        state: profileData.state,
+                        pincode: profileData.pincode,
+                        profilePic: profileData.profilePic,
+                    }
+                }),
+            });
+            if (response.ok) {
+                setIsDirty(false);
+                setLastSavedData(profileData); // Update last saved data on successful save
+                toast({ title: "Profile Saved!", description: "Your information has been successfully updated." });
+            } else {
+                const errorData = await response.json();
+                console.error("Error saving profile:", errorData);
+                toast({ title: "Save Failed!", description: errorData.error || "There was an error updating your profile.", variant: "destructive" });
+            }
+        } catch (error) {
+            console.error("Network error saving profile:", error);
+            toast({ title: "Save Failed!", description: "A network error occurred.", variant: "destructive" });
+        }
+    };
+
+    // New function to reset the profile data to the last saved state
+    const resetProfileData = () => {
+        setProfileData(lastSavedData);
+        setIsDirty(false);
+        toast({ title: "Changes Canceled", description: "Your changes have been discarded." });
+    };
+
+    const value = { profileData, updateProfileData, saveProfile, resetProfileData, isDirty };
+
+    return (
+        <ProfileContext.Provider value={value}>
+            {children}
+        </ProfileContext.Provider>
+    );
 };
 
-// Custom hook for easy access to the context
 export const useProfile = () => {
-  const context = useContext(ProfileContext);
-  if (context === undefined) {
-    throw new Error('useProfile must be used within a ProfileProvider');
-  }
-  return context;
+    const context = useContext(ProfileContext);
+    if (context === undefined) {
+        throw new Error('useProfile must be used within a ProfileProvider');
+    }
+    return context;
 };
-

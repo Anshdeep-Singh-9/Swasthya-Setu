@@ -10,7 +10,7 @@ const app= express();
 
 import auth from "./routes/auth.js"
 import profile_manager from "./routes/profile.js"
-
+import patientRoutes from "./routes/patientRoutes.js";
 app.use(cors());
 app.use(express.json());
 const upload= multer();
@@ -20,6 +20,7 @@ app.use("/profile/docs", profile_manager);
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/auth", auth);
+app.use("/api/patient", patientRoutes);
 app.get("/", (req, res) => {
     res.send("Hello");
 })

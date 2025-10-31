@@ -257,7 +257,7 @@ const handleNewAdmission = async (e: React.FormEvent<HTMLFormElement>) => {
           <CardContent className="text-center py-8 text-gray-500">
             <p>No wards found in database.</p>
             <p className="text-sm mt-2">
-              Add rows to <code class about="supabase">bed_management</code> table.
+              Add rows to <code about="supabase">bed_management</code> table.
             </p>
           </CardContent>
         </Card>

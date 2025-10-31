@@ -76,7 +76,7 @@ export default function AuthPage() {
     setForgotPasswordLoading(true);
     setForgotPasswordMessage(null);
     try {
-      const response = await axios.post('http://localhost:5000/auth/forgot-password', {
+      const response = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/auth/forgot-password`, {
         email: forgotPasswordEmail
       });
       setForgotPasswordMessage({ type: "success", text: "Password reset email sent successfully. Please check your inbox." });
@@ -112,7 +112,7 @@ export default function AuthPage() {
         ...(selectedRole === "doctor" && { spec: formData.specialization }),
       };
       console.log("Sending signup payload:", payload);
-      const response = await axios.post(`http://localhost:5000/auth/signup/${selectedRole}`, payload, {
+      const response = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/auth/signup/${selectedRole}`, payload, {
         timeout: 30000,
       });
       console.log("Signup response:", response.data);
@@ -146,7 +146,7 @@ export default function AuthPage() {
         type: "error",
         text:
           error.response?.status === 404
-            ? "Backend server not found. Ensure the server is running on http://localhost:5000."
+            ? `Backend server not found. Ensure the server is running on ${process.env.NEXT_PUBLIC_API_URL}.`
             : (errorText && errorText !== "None" ? errorText : "Registration failed. Please try again."),
       });
     } finally {
@@ -174,7 +174,7 @@ export default function AuthPage() {
         password: formData.password,
       };
       // console.log("Sending signin payload:", payload);
-      const response = await axios.post(`http://localhost:5000/auth/signin/${selectedRole}`, payload, {
+      const response = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/auth/signin/${selectedRole}`, payload, {
         timeout: 30000,
       });
       console.log("Signin response:", response.data);
@@ -191,7 +191,7 @@ export default function AuthPage() {
         type: "error",
         text:
           error.response?.status === 404
-            ? "Backend server not found. Ensure the server is running on http://localhost:5000."
+            ? `Backend server not found. Ensure the server is running on ${process.env.NEXT_PUBLIC_API_URL}.`
             : error.response?.data?.error || error.message || "Sign-in failed. Please check your credentials.",
       });
     } finally {

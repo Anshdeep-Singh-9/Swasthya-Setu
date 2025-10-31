@@ -70,9 +70,9 @@ export default function ResetPasswordPage() {
 
     setIsLoading(true);
     try {
-      const response = await axios.post('http://localhost:5000/auth/reset-password', {
+      const response = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/auth/reset-password`, {
         ...hashParams, // Send all hash parameters (access_token, refresh_token, etc.)
-        new_password: formData.newPassword
+        newPassword: formData.newPassword
       });
       
       setMessage({ type: "success", text: "Password reset successfully! Redirecting to login..." });

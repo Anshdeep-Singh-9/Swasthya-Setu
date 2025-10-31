@@ -135,7 +135,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useState, useEffect } from "react";
 
 export default function ReceptionistDashboardPage() {
-  const API_BASE = 'http://localhost:5000'; // Adjust this to your backend's URL and port (e.g., from process.env.NEXT_PUBLIC_API_URL)
+  const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
   const [dashboardData, setDashboardData] = useState({
     todayAppointments: 0,

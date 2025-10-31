@@ -91,7 +91,7 @@ export default function PatientDashboardPage() {
     formData.append("userId", profileData.id);
 
     try {
-      await axios.post("http://localhost:5000/profile/docs/add_doc", formData, {
+      await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/profile/docs/add_doc`, formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
       toast({

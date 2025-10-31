@@ -3,7 +3,7 @@
 import type { AnalysisResponse, SavePrescriptionPayload, SavePrescriptionResponse } from "./types";
 
 const AI_BASE_URL = process.env.NEXT_PUBLIC_AI_SERVICE_URL || "http://localhost:8000";
-const BACKEND_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const BACKEND_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "https://swasthya-setu-bshj.onrender.com";
 
 export async function analyzePrescription(base64Image: string): Promise<AnalysisResponse> {
   const res = await fetch(`${AI_BASE_URL}/analyze`, {

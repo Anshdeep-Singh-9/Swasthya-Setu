@@ -30,6 +30,7 @@ const ProfileContext = createContext<ProfileContextType | undefined>(undefined);
 
 // Set the initial state for the profile
 const initialProfileData: ProfileData = {
+  id: "hkdvfkuavk",
   firstName: "John",
   lastName: "Doe",
   email: "john.doe@example.com",

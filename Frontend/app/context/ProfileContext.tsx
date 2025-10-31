@@ -5,6 +5,7 @@ import { useToast } from "@/hooks/use-toast"; // Corrected import path
 
 // Define the shape of the profile data
 interface ProfileData {
+  id: string;
   firstName: string;
   lastName: string;
   email: string;

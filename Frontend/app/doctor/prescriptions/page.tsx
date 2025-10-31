@@ -119,7 +119,7 @@ export default function DoctorPrescriptionsPage() {
                 
                 const analyzeResponse = await axios.post(`${API_URL}/api/doctor/prescriptions/${newPrescription.id}/analyze`);
                 setAnalysisReport(analyzeResponse.data);
-                toast({ title: "Analysis Complete", description: "AI report generated below.", variant: "success" });
+                toast({ title: "Analysis Complete", description: "AI report generated below."});
             }
 
         } catch (err: any) {

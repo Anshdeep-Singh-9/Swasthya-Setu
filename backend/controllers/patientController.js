@@ -214,7 +214,7 @@ const add_family_member = async (req, res) => {
             fam_data
         ]);
 
-        console.log(data);
+    console.log(data);
 
     if (error) {
         console.log(error.message);
@@ -237,20 +237,39 @@ const fetch_family_members = async (req, res) => {
             age,
             gender,
             phoneNo,
+            email,
             relation,
             bloodGroup,
             allergies
         `)
         .eq("user_id", user_id);
 
-        if(error){
-            console.log(error);
-            return res.json(error); 
-        }
-        console.log(data);
-        res.json(data);
+    if (error) {
+        console.log(error);
+        return res.json(error);
+    }
+    console.log(data);
+    res.json(data);
 
 
+}
+
+const delete_family_member = async (req, res) => {
+    const { email, user_id } = req.body;
+
+    console.log(user_id, email);
+    const { data, error } = await supabase
+        .from('Family_Members')
+        .delete()
+        .eq('email', email)
+        .eq('user_id', user_id)
+
+    if(error){
+        console.log(error);
+        return res.json(error);
+    }
+
+    return res.status(200).json({ message: "Family member deleted successfully" });
 }
 
 export {
@@ -263,4 +282,5 @@ export {
     bookPatientAppointmentHandler,
     add_family_member,
     fetch_family_members,
+    delete_family_member,
 };

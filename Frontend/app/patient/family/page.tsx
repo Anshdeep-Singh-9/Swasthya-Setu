@@ -1,34 +1,39 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import {
-  Users,
-  Plus,
-  Edit,
-  Trash2,
-  Calendar,
-  FileText,
-  Phone,
-  Mail,
-  User,
-  Baby,
-  Heart,
-  Activity,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
-import { useToast } from "@/hooks/use-toast";
+import { apiRoute } from "@/config/env";
 import axios from "axios";
-import { API_BASE_URL, apiRoute } from "@/config/env";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { useProfile } from "@/app/context/ProfileContext";
+import {
+  Activity,
+  Baby,
+  Calendar,
+  Edit,
+  FileText,
+  Heart,
+  Mail,
+  Phone,
+  Plus,
+  Trash2,
+  User,
+  Users,
+} from "lucide-react";
+import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
 
 type FamilyMember = {
   id: number;
@@ -110,16 +115,18 @@ export default function FamilyMembersPage() {
     if (!userId) return;
 
     try {
-      const response = await axios.post(apiRoute("patient/family/fetch_members"), {
-        user_id: userId,
-      });
-      if (response.data) {
+      const response = await axios.post(
+        apiRoute("/patient/family/fetch_members"),
+        {
+          user_id: userId,
+        }
+      );
 
-        console.log(response.data);
+      if (response.data && !response.data.error) {
         const members = response.data.map((member: any) => ({
           id: member.id,
           name: member.name,
-          relation: member.relation ,
+          relation: member.relation || member.relationship,
           age: member.age,
           gender: member.gender,
           bloodGroup: member.bloodGroup,
@@ -136,6 +143,8 @@ export default function FamilyMembersPage() {
           upcomingAppointments: 0,
         }));
         setFamilyMembers(members);
+      } else {
+        throw new Error(response.data.error?.message || "Failed to fetch members");
       }
     } catch (error) {
       console.error("Failed to fetch family members:", error);
@@ -202,10 +211,8 @@ export default function FamilyMembersPage() {
         emergencyContact: newMember.emergencyContact,
       };
 
-      console.log(payload);
-
       const response = await axios.post(
-        apiRoute("patient/family/add_member"),
+        apiRoute("/patient/family/add_member"),
         payload
       );
 
@@ -236,6 +243,47 @@ export default function FamilyMembersPage() {
       toast({
         title: "Error",
         description: "Failed to add family member. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDeleteMember = async (email: string) => {
+    const userId = profileData.id;
+    if (!userId) {
+      toast({
+        title: "Error",
+        description: "You must be logged in to delete a family member.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const response = await axios.post(
+        apiRoute("/patient/family/delete_family_member"),
+        {
+          user_id: userId,
+          email: email,
+        }
+      );
+
+      if (response.data.message) {
+        toast({
+          title: "Family Member Deleted!",
+          description: "The family member has been successfully deleted.",
+        });
+        fetchFamilyMembers();
+      } else {
+        throw new Error(
+          response.data.error?.message || "Failed to delete member"
+        );
+      }
+    } catch (error) {
+      console.error("Failed to delete family member:", error);
+      toast({
+        title: "Error",
+        description: "Failed to delete family member. Please try again.",
         variant: "destructive",
       });
     }
@@ -485,7 +533,7 @@ export default function FamilyMembersPage() {
                     <Button size="sm" variant="outline">
                       <Edit className="w-3 h-3" />
                     </Button>
-                    <Button size="sm" variant="outline" className="text-red-600">
+                    <Button size="sm" variant="outline" className="text-red-600" onClick={() => handleDeleteMember(member.email)}>
                       <Trash2 className="w-3 h-3" />
                     </Button>
                   </div>
@@ -528,31 +576,47 @@ export default function FamilyMembersPage() {
                   </div>
                 </div>
                 
-                {member.medicalHistory.length > 0 && (
-                  <div>
-                    <div className="text-sm text-gray-600 mb-2">Medical History:</div>
-                    <div className="flex flex-wrap gap-1">
-                      {member.medicalHistory.map((condition, idx) => (
-                        <Badge key={idx} variant="secondary" className="text-xs">
-                          {condition}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                
-                {member.allergies.length > 0 && (
-                  <div>
-                    <div className="text-sm text-gray-600 mb-2">Allergies:</div>
-                    <div className="flex flex-wrap gap-1">
-                      {member.allergies.map((allergy, idx) => (
-                        <Badge key={idx} variant="outline" className="text-xs text-red-600 border-red-200">
-                          {allergy}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <Collapsible>
+                  <CollapsibleTrigger asChild>
+                    <Button variant="link" className="p-0 h-auto text-sm">
+                      Medical History
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    {member.medicalHistory.length > 0 ? (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {member.medicalHistory.map((condition, idx) => (
+                          <Badge key={idx} variant="secondary" className="text-xs">
+                            {condition}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-gray-500 mt-2">No medical history available.</p>
+                    )}
+                  </CollapsibleContent>
+                </Collapsible>
+
+                <Collapsible>
+                  <CollapsibleTrigger asChild>
+                    <Button variant="link" className="p-0 h-auto text-sm">
+                      Allergies
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    {member.allergies.length > 0 ? (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {member.allergies.map((allergy, idx) => (
+                          <Badge key={idx} variant="outline" className="text-xs text-red-600 border-red-200">
+                            {allergy}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-gray-500 mt-2">No allergies reported.</p>
+                    )}
+                  </CollapsibleContent>
+                </Collapsible>
                 
                 <div className="flex space-x-2 pt-2">
                   <Button size="sm" variant="outline" className="flex-1">

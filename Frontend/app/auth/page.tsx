@@ -444,12 +444,34 @@ export default function AuthPage() {
                       {selectedRole === "doctor" && (
                         <div>
                           <Label htmlFor="specialization">Specialization</Label>
-                          <Input
-                            id="specialization"
-                            placeholder="e.g., Cardiology"
-                            value={formData.specialization}
-                            onChange={handleInputChange}
-                          />
+                          <Select onValueChange={(value) => setFormData({ ...formData, specialization: value })} value={formData.specialization}>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select specialization" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Anesthesiology">Anesthesiology</SelectItem>
+                              <SelectItem value="Cardiology">Cardiology</SelectItem>
+                              <SelectItem value="Dermatology">Dermatology</SelectItem>
+                              <SelectItem value="Endocrinology">Endocrinology</SelectItem>
+                              <SelectItem value="Gastroenterology">Gastroenterology</SelectItem>
+                              <SelectItem value="Hematology">Hematology</SelectItem>
+                              <SelectItem value="Infectious Disease">Infectious Disease</SelectItem>
+                              <SelectItem value="Internal Medicine">Internal Medicine</SelectItem>
+                              <SelectItem value="Nephrology">Nephrology</SelectItem>
+                              <SelectItem value="Neurology">Neurology</SelectItem>
+                              <SelectItem value="Oncology">Oncology</SelectItem>
+                              <SelectItem value="Ophthalmology">Ophthalmology</SelectItem>
+                              <SelectItem value="Orthopedics">Orthopedics</SelectItem>
+                              <SelectItem value="Otolaryngology (ENT)">Otolaryngology (ENT)</SelectItem>
+                              <SelectItem value="Pediatrics">Pediatrics</SelectItem>
+                              <SelectItem value="Psychiatry">Psychiatry</SelectItem>
+                              <SelectItem value="Pulmonology">Pulmonology</SelectItem>
+                              <SelectItem value="Radiology">Radiology</SelectItem>
+                              <SelectItem value="Rheumatology">Rheumatology</SelectItem>
+                              <SelectItem value="Surgery">Surgery</SelectItem>
+                              <SelectItem value="Urology">Urology</SelectItem>
+                            </SelectContent>
+                          </Select>
                         </div>
                       )}
                     </motion.div>

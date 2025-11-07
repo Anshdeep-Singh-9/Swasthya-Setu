@@ -10,6 +10,8 @@ import {
   getPrescriptionReports,
   listPatientAppointmentsHandler,
   bookPatientAppointmentHandler,
+  add_family_member,
+  fetch_family_members,
 } from "../controllers/patientController.js";
 import { getNearbyHospitals } from "../controllers/hospitalController.js";
 
@@ -27,5 +29,7 @@ router.post("/prescriptions/list", getPrescriptionReports);
 router.post("/hospitals/nearby", getNearbyHospitals);
 router.post("/appointments/list", listPatientAppointmentsHandler);
 router.post("/appointments/book", bookPatientAppointmentHandler);
+router.post("/family/add_member", add_family_member);
+router.post("/family/fetch_members", fetch_family_members);
 
 export default router;

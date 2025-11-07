@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import {
   Users,
@@ -14,7 +14,7 @@ import {
   User,
   Baby,
   Heart,
-  Activity
+  Activity,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,111 +26,221 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import axios from "axios";
+import { API_BASE_URL, apiRoute } from "@/config/env";
+import { useProfile } from "@/app/context/ProfileContext";
+
+type FamilyMember = {
+  id: number;
+  name: string;
+  relation: string;
+  age: number;
+  gender: string;
+  bloodGroup: string;
+  phone: string;
+  email: string;
+  medicalHistory: string[];
+  allergies: string[];
+  emergencyContact: boolean;
+  lastCheckup: string;
+  upcomingAppointments: number;
+  avatar: string;
+};
 
 export default function FamilyMembersPage() {
+  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [selectedMember, setSelectedMember] = useState<any>(null);
+  const [newMember, setNewMember] = useState({
+    name: "",
+    relation: "",
+    age: "",
+    gender: "",
+    bloodGroup: "",
+    phone: "",
+    email: "",
+    medicalHistory: "",
+    allergies: "",
+    emergencyContact: false,
+  });
   const { toast } = useToast();
-
-  const familyMembers = [
-    {
-      id: 1,
-      name: "Sarah Johnson",
-      relation: "Spouse",
-      age: 32,
-      gender: "Female",
-      bloodGroup: "A+",
-      phone: "+91 98765 43210",
-      email: "sarah.johnson@email.com",
-      medicalHistory: ["Diabetes", "Hypertension"],
-      allergies: ["Penicillin"],
-      emergencyContact: true,
-      lastCheckup: "2024-12-15",
-      upcomingAppointments: 2,
-      avatar: "SJ"
-    },
-    {
-      id: 2,
-      name: "Emma Johnson",
-      relation: "Daughter",
-      age: 8,
-      gender: "Female",
-      bloodGroup: "O+",
-      phone: "+91 98765 43210",
-      email: "",
-      medicalHistory: ["Asthma"],
-      allergies: ["Dust", "Pollen"],
-      emergencyContact: false,
-      lastCheckup: "2024-11-20",
-      upcomingAppointments: 1,
-      avatar: "EJ"
-    },
-    {
-      id: 3,
-      name: "Robert Johnson Sr.",
-      relation: "Father",
-      age: 65,
-      gender: "Male",
-      bloodGroup: "B+",
-      phone: "+91 98765 43211",
-      email: "robert.sr@email.com",
-      medicalHistory: ["Heart Disease", "Arthritis"],
-      allergies: ["Shellfish"],
-      emergencyContact: true,
-      lastCheckup: "2024-12-01",
-      upcomingAppointments: 3,
-      avatar: "RJ"
-    },
-    {
-      id: 4,
-      name: "Mary Johnson",
-      relation: "Mother",
-      age: 62,
-      gender: "Female",
-      bloodGroup: "AB-",
-      phone: "+91 98765 43212",
-      email: "mary.johnson@email.com",
-      medicalHistory: ["Osteoporosis"],
-      allergies: [],
-      emergencyContact: true,
-      lastCheckup: "2024-11-28",
-      upcomingAppointments: 1,
-      avatar: "MJ"
-    }
-  ];
-
-  const relations = [
-    "Spouse", "Father", "Mother", "Son", "Daughter", 
-    "Brother", "Sister", "Grandfather", "Grandmother", "Other"
-  ];
+  const { profileData } = useProfile();
 
   const getRelationIcon = (relation: string) => {
     switch (relation.toLowerCase()) {
-      case "spouse": return <Heart className="w-4 h-4" />;
+      case "spouse":
+        return <Heart className="w-4 h-4" />;
       case "son":
-      case "daughter": return <Baby className="w-4 h-4" />;
-      default: return <User className="w-4 h-4" />;
+      case "daughter":
+        return <Baby className="w-4 h-4" />;
+      default:
+        return <User className="w-4 h-4" />;
     }
   };
 
   const getRelationColor = (relation: string) => {
     switch (relation.toLowerCase()) {
-      case "spouse": return "bg-pink-100 text-pink-800";
+      case "spouse":
+        return "bg-pink-100 text-pink-800";
       case "father":
-      case "mother": return "bg-blue-100 text-blue-800";
+      case "mother":
+        return "bg-blue-100 text-blue-800";
       case "son":
-      case "daughter": return "bg-green-100 text-green-800";
-      default: return "bg-gray-100 text-gray-800";
+      case "daughter":
+        return "bg-green-100 text-green-800";
+      default:
+        return "bg-gray-100 text-gray-800";
     }
   };
 
-  const handleAddMember = () => {
-    toast({
-      title: "Family Member Added!",
-      description: "New family member has been successfully added.",
-    });
-    setShowAddModal(false);
+  const relations = [
+    "Spouse",
+    "Father",
+    "Mother",
+    "Son",
+    "Daughter",
+    "Brother",
+    "Sister",
+    "Grandfather",
+    "Grandmother",
+    "Other",
+  ];
+
+  const fetchFamilyMembers = async () => {
+    const userId = profileData.id;
+    if (!userId) return;
+
+    try {
+      const response = await axios.post(apiRoute("patient/family/fetch_members"), {
+        user_id: userId,
+      });
+      if (response.data) {
+
+        console.log(response.data);
+        const members = response.data.map((member: any) => ({
+          id: member.id,
+          name: member.name,
+          relation: member.relation ,
+          age: member.age,
+          gender: member.gender,
+          bloodGroup: member.bloodGroup,
+          phone: member.phoneNo,
+          email: member.email,
+          medicalHistory: member.notes ? [member.notes] : [],
+          allergies: member.allergies || [],
+          emergencyContact: member.emergencyContact || false,
+          avatar: member.name
+            .split(" ")
+            .map((n: string) => n[0])
+            .join(""),
+          lastCheckup: new Date().toISOString().split("T")[0],
+          upcomingAppointments: 0,
+        }));
+        setFamilyMembers(members);
+      }
+    } catch (error) {
+      console.error("Failed to fetch family members:", error);
+      toast({
+        title: "Error",
+        description: "Failed to fetch family members.",
+        variant: "destructive",
+      });
+    }
   };
+
+  useEffect(() => {
+    if (profileData.id) {
+      fetchFamilyMembers();
+    }
+  }, [profileData.id]);
+
+  const handleInputChange = (field: string, value: string | boolean) => {
+    setNewMember((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleAddMember = async () => {
+    const userId = profileData.id;
+    if (!userId) {
+      toast({
+        title: "Error",
+        description: "You must be logged in to add a family member.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (
+      !newMember.name ||
+      !newMember.relation ||
+      !newMember.age ||
+      !newMember.gender
+    ) {
+      toast({
+        title: "Missing Fields",
+        description: "Please fill in all required fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const payload = {
+        user_id: userId,
+        name: newMember.name,
+        relation: newMember.relation,
+        age: parseInt(newMember.age, 10),
+        gender: newMember.gender,
+        bloodGroup: newMember.bloodGroup.toUpperCase(),
+        phoneNo: newMember.phone,
+        email: newMember.email,
+        medicalHistory: newMember.medicalHistory,
+        allergies: {
+          allergies: newMember.allergies
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+        },
+        emergencyContact: newMember.emergencyContact,
+      };
+
+      console.log(payload);
+
+      const response = await axios.post(
+        apiRoute("patient/family/add_member"),
+        payload
+      );
+
+      if (response.data && !response.data.error) {
+        toast({
+          title: "Family Member Added!",
+          description: "New family member has been successfully added.",
+        });
+        setShowAddModal(false);
+        fetchFamilyMembers();
+        setNewMember({
+          name: "",
+          relation: "",
+          age: "",
+          gender: "",
+          bloodGroup: "",
+          phone: "",
+          email: "",
+          medicalHistory: "",
+          allergies: "",
+          emergencyContact: false,
+        });
+      } else {
+        throw new Error(response.data.error?.message || "Failed to add member");
+      }
+    } catch (error) {
+      console.error("Failed to add family member:", error);
+      toast({
+        title: "Error",
+        description: "Failed to add family member. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -175,11 +285,11 @@ export default function FamilyMembersPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="name">Full Name</Label>
-                  <Input id="name" placeholder="Enter full name" />
+                  <Input id="name" placeholder="Enter full name" value={newMember.name} onChange={(e) => handleInputChange("name", e.target.value)} />
                 </div>
                 <div>
                   <Label htmlFor="relation">Relation</Label>
-                  <Select>
+                  <Select value={newMember.relation} onValueChange={(value) => handleInputChange("relation", value)}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select relation" />
                     </SelectTrigger>
@@ -197,24 +307,24 @@ export default function FamilyMembersPage() {
               <div className="grid grid-cols-3 gap-4">
                 <div>
                   <Label htmlFor="age">Age</Label>
-                  <Input id="age" type="number" placeholder="Age" />
+                  <Input id="age" type="number" placeholder="Age" value={newMember.age} onChange={(e) => handleInputChange("age", e.target.value)} />
                 </div>
                 <div>
                   <Label htmlFor="gender">Gender</Label>
-                  <Select>
+                  <Select value={newMember.gender} onValueChange={(value) => handleInputChange("gender", value)}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select gender" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="male">Male</SelectItem>
-                      <SelectItem value="female">Female</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
+                      <SelectItem value="Male">Male</SelectItem>
+                      <SelectItem value="Female">Female</SelectItem>
+                      <SelectItem value="Other">Other</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div>
                   <Label htmlFor="bloodGroup">Blood Group</Label>
-                  <Select>
+                  <Select value={newMember.bloodGroup} onValueChange={(value) => handleInputChange("bloodGroup", value)}>
                     <SelectTrigger>
                       <SelectValue placeholder="Blood group" />
                     </SelectTrigger>
@@ -235,11 +345,11 @@ export default function FamilyMembersPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="phone">Phone Number</Label>
-                  <Input id="phone" type="tel" placeholder="+91 98765 43210" />
+                  <Input id="phone" type="tel" placeholder="+91 98765 43210" value={newMember.phone} onChange={(e) => handleInputChange("phone", e.target.value)} />
                 </div>
                 <div>
                   <Label htmlFor="email">Email (Optional)</Label>
-                  <Input id="email" type="email" placeholder="email@example.com" />
+                  <Input id="email" type="email" placeholder="email@example.com" value={newMember.email} onChange={(e) => handleInputChange("email", e.target.value)} />
                 </div>
               </div>
               
@@ -249,16 +359,18 @@ export default function FamilyMembersPage() {
                   id="medicalHistory" 
                   placeholder="List any known medical conditions, surgeries, or ongoing treatments"
                   rows={3}
+                  value={newMember.medicalHistory}
+                  onChange={(e) => handleInputChange("medicalHistory", e.target.value)}
                 />
               </div>
               
               <div>
                 <Label htmlFor="allergies">Allergies</Label>
-                <Input id="allergies" placeholder="List any known allergies (comma separated)" />
+                <Input id="allergies" placeholder="List any known allergies (comma separated)" value={newMember.allergies} onChange={(e) => handleInputChange("allergies", e.target.value)} />
               </div>
               
               <div className="flex items-center space-x-2">
-                <input type="checkbox" id="emergencyContact" className="rounded" />
+                <input type="checkbox" id="emergencyContact" className="rounded" checked={newMember.emergencyContact} onChange={(e) => handleInputChange("emergencyContact", e.target.checked)} />
                 <Label htmlFor="emergencyContact">Set as emergency contact</Label>
               </div>
               

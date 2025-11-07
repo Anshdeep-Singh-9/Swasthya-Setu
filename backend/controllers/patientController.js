@@ -6,6 +6,7 @@ import {
     book_patient_appointment,
 } from "../models/patient.js";
 import { createPrescriptionReport, listPrescriptionReports } from "../models/prescriptions.js";
+import supabase from "../main_server.js";
 
 const addPatientProfile = async (req, res) => {
     try {
@@ -189,6 +190,69 @@ const bookPatientAppointmentHandler = async (req, res) => {
     }
 };
 
+const add_family_member = async (req, res) => {
+    const { user_id, name, relation, age, gender, bloodGroup, phoneNo, email, medicalHistory, allergies } = req.body;
+
+    const fam_data = {
+        user_id,
+        name,
+        relation,
+        age,
+        gender,
+        bloodGroup,
+        email,
+        allergies: allergies.allergies,
+        phoneNo,
+        notes: medicalHistory
+    }
+
+    console.log(fam_data);
+
+    const { data, error } = await supabase
+        .from("Family_Members")
+        .insert([
+            fam_data
+        ]);
+
+        console.log(data);
+
+    if (error) {
+        console.log(error.message);
+        res.json(error);
+    }
+
+    // return res.json(data);
+
+}
+
+const fetch_family_members = async (req, res) => {
+    const { user_id } = req.body;
+
+    const { data, error } = await supabase
+        .from("Family_Members")
+        .select(`
+            relation,
+            notes,
+            name,
+            age,
+            gender,
+            phoneNo,
+            relation,
+            bloodGroup,
+            allergies
+        `)
+        .eq("user_id", user_id);
+
+        if(error){
+            console.log(error);
+            return res.json(error); 
+        }
+        console.log(data);
+        res.json(data);
+
+
+}
+
 export {
     addPatientProfile,
     getPatientProfile,
@@ -197,4 +261,6 @@ export {
     getPrescriptionReports,
     listPatientAppointmentsHandler,
     bookPatientAppointmentHandler,
+    add_family_member,
+    fetch_family_members,
 };

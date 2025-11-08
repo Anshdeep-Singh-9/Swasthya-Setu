@@ -6,7 +6,10 @@ import {
     book_patient_appointment,
 } from "../models/patient.js";
 import { createPrescriptionReport, listPrescriptionReports } from "../models/prescriptions.js";
-import supabase from "../main_server.js";
+import {
+    createAppointmentRequest,
+    listAppointmentRequestsForPatient,
+} from "../models/appointment_requests.js";
 
 const addPatientProfile = async (req, res) => {
     try {
@@ -190,87 +193,71 @@ const bookPatientAppointmentHandler = async (req, res) => {
     }
 };
 
-const add_family_member = async (req, res) => {
-    const { user_id, name, relation, age, gender, bloodGroup, phoneNo, email, medicalHistory, allergies } = req.body;
-
-    const fam_data = {
-        user_id,
-        name,
-        relation,
-        age,
-        gender,
-        bloodGroup,
-        email,
-        allergies: allergies.allergies,
-        phoneNo,
-        notes: medicalHistory
-    }
-
-    console.log(fam_data);
-
-    const { data, error } = await supabase
-        .from("Family_Members")
-        .insert([
-            fam_data
-        ]);
-
-    console.log(data);
-
-    if (error) {
-        console.log(error.message);
-        res.json(error);
-    }
-
-    // return res.json(data);
-
-}
-
-const fetch_family_members = async (req, res) => {
-    const { user_id } = req.body;
-
-    const { data, error } = await supabase
-        .from("Family_Members")
-        .select(`
-            relation,
+const createAppointmentRequestHandler = async (req, res) => {
+    try {
+        const {
+            patientId,
+            hospitalId,
+            doctorId,
+            preferredSpecialty,
+            preferredDate,
+            preferredTime,
             notes,
-            name,
-            age,
-            gender,
-            phoneNo,
-            email,
-            relation,
-            bloodGroup,
-            allergies
-        `)
-        .eq("user_id", user_id);
+        } = req.body ?? {};
 
-    if (error) {
-        console.log(error);
-        return res.json(error);
+        if (!patientId || !hospitalId) {
+            return res.status(400).json({
+                error: "patientId and hospitalId are required",
+            });
+        }
+
+        const { data, error } = await createAppointmentRequest({
+            patientId,
+            hospitalId,
+            doctorId,
+            preferredSpecialty,
+            preferredDate,
+            preferredTime,
+            notes,
+        });
+
+        if (error || !data) {
+            const message = error?.message || "Failed to submit appointment request.";
+            return res.status(400).json({ error: message });
+        }
+
+        return res.status(201).json({
+            message: "Appointment request submitted successfully.",
+            data,
+        });
+    } catch (error) {
+        console.error("Error creating appointment request:", error);
+        return res.status(500).json({
+            error: error?.message || "Failed to create appointment request.",
+        });
     }
-    console.log(data);
-    res.json(data);
+};
 
+const listAppointmentRequestsForPatientHandler = async (req, res) => {
+    try {
+        const patientId = req.body?.patientId || req.query?.patientId;
+        if (!patientId) {
+            return res.status(400).json({ error: "patientId is required" });
+        }
 
-}
+        const { data, error } = await listAppointmentRequestsForPatient(patientId);
+        if (error) {
+            throw error;
+        }
 
-const delete_family_member = async (req, res) => {
-    const { email, user_id } = req.body;
-
-    console.log(user_id, email);
-    const { data, error } = await supabase
-        .from('Family_Members')
-        .delete()
-        .eq('email', email)
-        .eq('user_id', user_id)
-
-    if(error){
-        console.log(error);
-        return res.json(error);
+        return res.status(200).json({ data });
+    } catch (error) {
+        console.error("Error fetching appointment requests for patient:", error);
+        return res.status(500).json({
+            error: error?.message || "Failed to load appointment requests.",
+        });
     }
-
-    return res.status(200).json({ message: "Family member deleted successfully" });
-}
+};
 
 export {
     addPatientProfile,
@@ -280,7 +267,6 @@ export {
     getPrescriptionReports,
     listPatientAppointmentsHandler,
     bookPatientAppointmentHandler,
-    add_family_member,
-    fetch_family_members,
-    delete_family_member,
+    createAppointmentRequestHandler,
+    listAppointmentRequestsForPatientHandler,
 };

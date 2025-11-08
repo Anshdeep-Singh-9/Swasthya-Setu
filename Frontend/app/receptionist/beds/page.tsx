@@ -57,6 +57,8 @@ export default function ReceptionistBedPage() {
   const [wardPatients, setWardPatients] = useState<any[]>([]);
   const [wardPatientsLoading, setWardPatientsLoading] = useState(false);
   const [viewModalOpen, setViewModalOpen] = useState(false);
+  const [appointmentPatients, setAppointmentPatients] = useState<{ id: string; name: string }[]>([]);
+  const [appointmentLoading, setAppointmentLoading] = useState(false);
 
   /* ------------------- NORMALIZE WARD DATA ------------------- */
   const normalizeWard = (raw: RawWard): Ward => {
@@ -118,6 +120,26 @@ export default function ReceptionistBedPage() {
     toast({ title: "Failed to load patients", description: err.message, variant: "destructive" });
   } finally {
     setWardPatientsLoading(false);
+  }
+};
+
+
+const fetchAllAppointmentPatients = async () => {
+  setAppointmentLoading(true);
+  try {
+    const res = await fetch(`${API_BASE}/receptionist/beds/patients/appointments/all`);
+    if (!res.ok) throw new Error("Failed to fetch appointment patients");
+    const data = await res.json();
+    setAppointmentPatients(data);
+  } catch (err: any) {
+    console.error("Fetch appointment patients error:", err);
+    toast({
+      title: "Failed to load patients",
+      description: err.message,
+      variant: "destructive",
+    });
+  } finally {
+    setAppointmentLoading(false);
   }
 };
 
@@ -209,7 +231,10 @@ const handleDischarge = async (patientId: string, wardId: number) => {
             Refresh
           </Button>
 
-          <Dialog open={showModal} onOpenChange={setShowModal}>
+          <Dialog open={showModal}   onOpenChange={(open) => {
+              setShowModal(open);
+              if (open) fetchAllAppointmentPatients(); 
+            }}>
             <DialogTrigger asChild>
               <Button className="bg-purple-600 hover:bg-purple-700">
                 <Plus className="w-4 h-4 mr-2" />
@@ -224,14 +249,29 @@ const handleDischarge = async (patientId: string, wardId: number) => {
 
               <form onSubmit={handleNewAdmission} className="space-y-4">
                 <div>
-                  <Label htmlFor="patientName">Patient Name</Label>
-                  <Input
-                    id="patientName"
-                    name="patientName"
-                    placeholder="John Doe"
-                    required
-                  />
+                  <Label htmlFor="patientName">Select Patient</Label>
+                  <Select name="patientName" required>
+                    <SelectTrigger>
+                      <SelectValue
+                        placeholder={
+                          appointmentLoading
+                            ? "Loading patients..."
+                            : appointmentPatients.length
+                            ? "Select patient"
+                            : "No patients found with appointments"
+                        }
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {appointmentPatients.map((p) => (
+                        <SelectItem key={p.id} value={p.name}>
+                          {p.name} — {p.status} ({p.appointmentDate})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
+
 
                 <div>
                 <Label htmlFor="ward">Assign Ward</Label>

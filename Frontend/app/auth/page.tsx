@@ -190,7 +190,9 @@ export default function AuthPage() {
     e.preventDefault();
     setIsLoading(true);
     setMessage(null);
+
     try {
+     
       if ((selectedRole === "doctor" || selectedRole === "receptionist") && !formData.hospitalId) {
         toast({
           title: "Hospital required",
@@ -198,6 +200,20 @@ export default function AuthPage() {
           variant: "destructive",
         });
         setMessage({ type: "error", text: "Select the hospital you are associated with." });
+        setIsLoading(false);
+        return;
+      }
+
+      const phone = formData.phone_no.trim();
+      const phoneRegex = /^[0-9]{10}$/;
+
+      if (!phoneRegex.test(phone)) {
+        toast({
+          title: "Invalid Phone Number",
+          description: "Please enter a valid 10-digit mobile number.",
+          variant: "destructive",
+        });
+        setMessage({ type: "error", text: "Phone number must be exactly 10 digits." });
         setIsLoading(false);
         return;
       }
@@ -234,6 +250,7 @@ export default function AuthPage() {
           type: "error",
           text: errorMsg || "Registration failed. Please try again.",
         });
+        setIsLoading(false);
         return;
       }
 
@@ -243,9 +260,11 @@ export default function AuthPage() {
           description: `Welcome to SwasthyaSetu, ${formData.firstName || "there"}!`,
         });
         setMessage({ type: "success", text: response.data.message || "Registration successful!" });
+
         const normalisedUser = normaliseUserProfile(response.data.user, selectedRole);
         localStorage.setItem("user", JSON.stringify(normalisedUser));
         localStorage.setItem("session", JSON.stringify(response.data.session));
+
         setTimeout(() => {
           router.push(roles.find((r) => r.id === selectedRole)!.route);
         }, 2000);
@@ -259,26 +278,34 @@ export default function AuthPage() {
       }
     } catch (error: any) {
       console.error("Registration error:", error);
-      const errorText = error.response?.data?.reason || error.response?.data?.error || error.message;
+      const errorText =
+        error.response?.data?.reason || error.response?.data?.error || error.message;
+
       toast({
         title: "Registration failed",
         description:
           error.response?.status === 404
             ? "Backend server not found. Ensure the server is running on the configured API URL."
-            : (errorText && errorText !== "None" ? errorText : "Please try again."),
+            : errorText && errorText !== "None"
+            ? errorText
+            : "Please try again.",
         variant: "destructive",
       });
+
       setMessage({
         type: "error",
         text:
           error.response?.status === 404
             ? "Backend server not found. Ensure the server is running on the configured API URL."
-            : (errorText && errorText !== "None" ? errorText : "Registration failed. Please try again."),
+            : errorText && errorText !== "None"
+            ? errorText
+            : "Registration failed. Please try again.",
       });
     } finally {
       setIsLoading(false);
     }
   };
+
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -500,8 +527,19 @@ export default function AuthPage() {
                         </div>
                       </div>
                       <div>
-                        <Label htmlFor="phone_no">Mobile Number</Label>
-                        <Input id="phone_no" type="tel" placeholder="+91 98765 43210" value={formData.phone_no} onChange={handleInputChange} />
+                      <Label htmlFor="phone_no">Mobile Number (10 digits)</Label>
+                      <Input
+                        id="phone_no"
+                        type="tel"
+                        placeholder="Enter 10-digit number"
+                        value={formData.phone_no}
+                        maxLength={10}
+                        onChange={(e) => {
+                          // Allow only digits
+                          const value = e.target.value.replace(/\D/g, "");
+                          setFormData({ ...formData, phone_no: value });
+                        }}
+                      />
                       </div>
                       <div>
                         <Label htmlFor="gender">Gender</Label>

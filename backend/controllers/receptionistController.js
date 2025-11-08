@@ -594,6 +594,40 @@ const dischargePatient = async (req, res) => {
   }
 };
 
+const getAllAppointmentPatients = async (req, res) => {
+  try {
+    // Fetch all unique patients who have any appointment record
+    const { data, error } = await supabase
+      .from("appointments")
+      .select("patient_id, patient_name, appointment_date, status")
+      .not("patient_id", "is", null);
+
+    if (error) {
+      console.error("Get all appointment patients error:", error);
+      return res.status(400).json({ error: error.message });
+    }
+
+    // Deduplicate patients
+    const seen = new Set();
+    const uniquePatients = [];
+    for (const row of data || []) {
+      if (!row.patient_id || seen.has(row.patient_id)) continue;
+      seen.add(row.patient_id);
+      uniquePatients.push({
+        id: row.patient_id,
+        name: row.patient_name,
+        status: row.status,
+        appointmentDate: row.appointment_date,
+      });
+    }
+
+    return res.status(200).json(uniquePatients);
+  } catch (error) {
+    console.error("Get all appointment patients error:", error);
+    return res.status(500).json({ error: "Internal Server Error" });
+  }
+};
+
 
 
 export {
@@ -618,5 +652,6 @@ export {
   getReceptionistProfile,
   updateReceptionistProfile,
   dischargePatient,
-  getPatientsInWard
+  getPatientsInWard,
+  getAllAppointmentPatients
 };

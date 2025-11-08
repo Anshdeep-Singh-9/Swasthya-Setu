@@ -86,7 +86,11 @@ const generateDailySlots = () => {
   const slots: string[] = [];
   const startMinutes = WORKING_HOURS.start * 60;
   const endMinutes = WORKING_HOURS.end * 60;
-  for (let minute = startMinutes; minute <= endMinutes - SLOT_DURATION_MINUTES; minute += SLOT_DURATION_MINUTES) {
+  for (
+    let minute = startMinutes;
+    minute <= endMinutes - SLOT_DURATION_MINUTES;
+    minute += SLOT_DURATION_MINUTES
+  ) {
     const hours = Math.floor(minute / 60);
     const minutes = minute % 60;
     slots.push(`${pad(hours)}:${pad(minutes)}`);
@@ -99,13 +103,20 @@ const getDateKey = (date: Date) => date.toISOString().split("T")[0];
 const formatDateReadable = (dateString: string) => {
   if (!dateString) return "--";
   const date = new Date(`${dateString}T00:00:00`);
-  return date.toLocaleDateString("en-IN", { month: "long", day: "numeric", year: "numeric" });
+  return date.toLocaleDateString("en-IN", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
 };
 
 const formatTimeFromIso = (iso?: string | null) => {
   if (!iso) return "--";
   const date = new Date(iso);
-  return date.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  return date.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
 };
 
 const ALL_SLOTS = generateDailySlots();
@@ -122,6 +133,13 @@ export default function AppointmentsPage() {
   const [appointmentsLoading, setAppointmentsLoading] = useState(false);
   const [appointmentRequests, setAppointmentRequests] = useState<AppointmentRequest[]>([]);
   const [requestsLoading, setRequestsLoading] = useState(false);
+
+  const [hospitals, setHospitals] = useState<{ id: string; name: string }[]>(
+    []
+  );
+  const [selectedHospitalId, setSelectedHospitalId] = useState("");
+  const [hospitalLoading, setHospitalLoading] = useState(false);
+
   const [doctorOptions, setDoctorOptions] = useState<DoctorOption[]>([]);
   const [doctorLoading, setDoctorLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -138,6 +156,36 @@ export default function AppointmentsPage() {
   const todayKey = useMemo(() => getDateKey(new Date()), []);
   const activeStatusSet = useMemo(() => new Set(ACTIVE_APPOINTMENT_STATUSES), []);
   const requestStatusRef = useRef<Map<string, string>>(new Map());
+
+
+  useEffect(() => {
+    const fetchHospitals = async () => {
+      setHospitalLoading(true);
+      try {
+        const response = await axios.get(`${API_URL}/auth/hospitals`, {
+          params: { limit: 200 },
+        });
+        const data = Array.isArray(response.data?.data)
+          ? response.data.data.map((h: any) => ({
+              id: String(h.id),
+              name: h.name ?? "Unnamed Hospital",
+            }))
+          : [];
+        setHospitals(data);
+      } catch (error) {
+        console.error("Failed to load hospitals:", error);
+        pushToast({
+          title: "Unable to load hospitals",
+          description: "Please try again later.",
+          variant: "destructive",
+        });
+      } finally {
+        setHospitalLoading(false);
+      }
+    };
+    fetchHospitals();
+  }, [pushToast]);
+
 
   const getStatusColor = useCallback((status: string) => {
     switch (status) {
@@ -198,34 +246,47 @@ export default function AppointmentsPage() {
     }
   }, [patientId, pushToast]);
 
-  const fetchDoctorDirectory = useCallback(async () => {
-    setDoctorLoading(true);
-    try {
-      const response = await axios.get(`${API_URL}/api/doctor/directory/list`, { params: { limit: 200 } });
-      const data: DoctorOption[] = Array.isArray(response.data?.data)
-        ? response.data.data.map((doctor: any) => ({
-            id: String(doctor.id),
-            name:
-              doctor.fullName ||
-              `${doctor.firstName ?? ""} ${doctor.lastName ?? ""}`.trim() ||
-              "Doctor",
-            specialty: doctor.specialty ?? null,
-            hospitalId: doctor.hospitalId ?? doctor.hospital_id ?? null,
-            hospitalName: doctor.hospitalName ?? null,
-          }))
-        : [];
-      setDoctorOptions(data);
-    } catch (error) {
-      console.error("Failed to load doctors:", error);
-      pushToast({
-        title: "Unable to load doctors",
-        description: "Doctor list could not be refreshed.",
-        variant: "destructive",
-      });
-    } finally {
-      setDoctorLoading(false);
+  const fetchDoctorDirectory = useCallback(
+    async (hospitalId?: string) => {
+      setDoctorLoading(true);
+      try {
+        const response = await axios.get(`${API_URL}/api/doctor/directory/list`, {
+          params: { hospitalId, limit: 200 },
+        });
+        const data: DoctorOption[] = Array.isArray(response.data?.data)
+          ? response.data.data.map((doctor: any) => ({
+              id: String(doctor.id),
+              name:
+                doctor.fullName ||
+                `${doctor.firstName ?? ""} ${doctor.lastName ?? ""}`.trim() ||
+                "Doctor",
+              specialty: doctor.specialty ?? null,
+              hospitalId: doctor.hospitalId ?? null,
+              hospitalName: doctor.hospitalName ?? null,
+            }))
+          : [];
+        setDoctorOptions(data);
+      } catch (error) {
+        console.error("Failed to load doctors:", error);
+        pushToast({
+          title: "Unable to load doctors",
+          description: "Doctor list could not be refreshed.",
+          variant: "destructive",
+        });
+      } finally {
+        setDoctorLoading(false);
+      }
+    },
+    [pushToast]
+  );
+  useEffect(() => {
+    if (selectedHospitalId) {
+      fetchDoctorDirectory(selectedHospitalId);
+    } else {
+      setDoctorOptions([]);
     }
-  }, [pushToast]);
+    setSelectedDoctorId("");
+  }, [selectedHospitalId, fetchDoctorDirectory]);
 
   const fetchAppointmentRequests = useCallback(async () => {
     if (!patientId) return;
@@ -528,101 +589,158 @@ export default function AppointmentsPage() {
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>Book a new appointment</DialogTitle>
-              <DialogDescription>Select your consultant and choose an available time slot.</DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleBookAppointment} className="space-y-6 pt-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="doctor">Doctor</Label>
-                  <Select
-                    value={selectedDoctorId}
-                    onValueChange={(value) => {
-                      setSelectedDoctorId(value);
-                      setAvailableSlots([]);
-                      setSelectedSlot("");
-                    }}
-                    disabled={doctorLoading || doctorOptions.length === 0}
-                  >
-                    <SelectTrigger id="doctor">
-                      <SelectValue
-                        placeholder={
-                          doctorLoading
-                            ? "Loading doctors..."
-                            : doctorOptions.length
-                            ? "Select doctor"
-                            : "No doctors available"
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {doctorOptions.map((doctor) => (
-                        <SelectItem key={doctor.id} value={doctor.id}>
-                          {doctor.name}
-                          {doctor.specialty ? ` · ${doctor.specialty}` : ""}
-                          {doctor.hospitalName ? ` (${doctor.hospitalName})` : ""}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="appointment-date">Date</Label>
-                  <Input
-                    id="appointment-date"
-                    type="date"
-                    value={selectedDate}
-                    min={todayKey}
-                    onChange={(event) => setSelectedDate(event.target.value)}
-                    required
-                  />
-                </div>
-              </div>
+          <DialogHeader>
+            <DialogTitle>Book a new appointment</DialogTitle>
+            <DialogDescription>
+              Select your hospital, consultant, and an available time slot.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleBookAppointment} className="space-y-6 pt-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* HOSPITAL DROPDOWN */}
               <div className="space-y-2">
-                <Label htmlFor="appointment-time">Time</Label>
+                <Label htmlFor="hospital">Hospital</Label>
                 <Select
-                  value={selectedSlot}
-                  onValueChange={setSelectedSlot}
-                  disabled={fetchingSlots || availableSlots.length === 0}
+                  value={selectedHospitalId}
+                  onValueChange={(value) => setSelectedHospitalId(value)}
+                  disabled={hospitalLoading || hospitals.length === 0}
                 >
-                  <SelectTrigger id="appointment-time">
+                  <SelectTrigger id="hospital">
                     <SelectValue
                       placeholder={
-                        fetchingSlots
-                          ? "Checking slots..."
-                          : availableSlots.length
-                          ? "Select time"
-                          : selectedDoctorId && selectedDate
-                          ? "No slots available"
-                          : "Select doctor and date first"
+                        hospitalLoading
+                          ? "Loading hospitals..."
+                          : hospitals.length
+                          ? "Select hospital"
+                          : "No hospitals available"
                       }
                     />
                   </SelectTrigger>
                   <SelectContent>
-                    {availableSlots.map((slot) => (
-                      <SelectItem key={slot} value={slot}>
-                        {toDisplayTime(slot)}
+                    {hospitals.map((h) => (
+                      <SelectItem key={h.id} value={h.id}>
+                        {h.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                {fetchingSlots && (
-                  <p className="text-xs text-gray-500 flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" /> Fetching availability
-                  </p>
-                )}
               </div>
-              <div className="flex justify-end space-x-3 pt-2">
-                <Button type="button" variant="outline" onClick={() => setShowBookingModal(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" className="healthcare-gradient" disabled={fetchingSlots || !selectedSlot}>
-                  Confirm Booking
-                </Button>
+
+              {/* DOCTOR DROPDOWN */}
+              <div className="space-y-2">
+                <Label htmlFor="doctor">Doctor</Label>
+                <Select
+                  value={selectedDoctorId}
+                  onValueChange={(value) => {
+                    setSelectedDoctorId(value);
+                    setAvailableSlots([]);
+                    setSelectedSlot("");
+                  }}
+                  disabled={
+                    doctorLoading ||
+                    doctorOptions.length === 0 ||
+                    !selectedHospitalId
+                  }
+                >
+                  <SelectTrigger id="doctor">
+                    <SelectValue
+                      placeholder={
+                        !selectedHospitalId
+                          ? "Select hospital first"
+                          : doctorLoading
+                          ? "Loading doctors..."
+                          : doctorOptions.length
+                          ? "Select doctor"
+                          : "No doctors available"
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {doctorOptions.map((doctor) => (
+                      <SelectItem key={doctor.id} value={doctor.id}>
+                        {doctor.name}
+                        {doctor.specialty ? ` · ${doctor.specialty}` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-            </form>
-          </DialogContent>
+            </div>
+
+            {/* DATE PICKER */}
+            <div className="space-y-2">
+              <Label htmlFor="appointment-date">Date</Label>
+              <Input
+                id="appointment-date"
+                type="date"
+                value={selectedDate}
+                min={todayKey}
+                onChange={(event) => setSelectedDate(event.target.value)}
+                required
+              />
+            </div>
+
+            {/* TIME SLOT PICKER */}
+            <div className="space-y-2">
+              <Label htmlFor="appointment-time">Time</Label>
+              <Select
+                value={selectedSlot}
+                onValueChange={setSelectedSlot}
+                disabled={fetchingSlots || availableSlots.length === 0}
+              >
+                <SelectTrigger id="appointment-time">
+                  <SelectValue
+                    placeholder={
+                      fetchingSlots
+                        ? "Checking slots..."
+                        : availableSlots.length
+                        ? "Select time"
+                        : selectedDoctorId && selectedDate
+                        ? "No slots available"
+                        : "Select doctor and date first"
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableSlots.map((slot) => (
+                    <SelectItem key={slot} value={slot}>
+                      {toDisplayTime(slot)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {fetchingSlots && (
+                <p className="text-xs text-gray-500 flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" /> Fetching availability
+                </p>
+              )}
+            </div>
+
+            <div className="flex justify-end space-x-3 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowBookingModal(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                className="healthcare-gradient"
+                disabled={
+                  fetchingSlots ||
+                  !selectedSlot ||
+                  !selectedDoctorId ||
+                  !selectedHospitalId
+                }
+              >
+                Confirm Booking
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+
         </Dialog>
       </motion.div>
 

@@ -10,6 +10,7 @@ import {
     createAppointmentRequest,
     listAppointmentRequestsForPatient,
 } from "../models/appointment_requests.js";
+import supabase from "../main_server.js";
 
 const addPatientProfile = async (req, res) => {
     try {
@@ -259,6 +260,88 @@ const listAppointmentRequestsForPatientHandler = async (req, res) => {
     }
 };
 
+const add_family_member = async (req, res) => {
+    const { user_id, name, relation, age, gender, bloodGroup, phoneNo, email, medicalHistory, allergies } = req.body;
+
+    const fam_data = {
+        user_id,
+        name,
+        relation,
+        age,
+        gender,
+        bloodGroup,
+        email,
+        allergies: allergies.allergies,
+        phoneNo,
+        notes: medicalHistory
+    }
+
+    console.log(fam_data);
+
+    const { data, error } = await supabase
+        .from("Family_Members")
+        .insert([
+            fam_data
+        ]);
+
+    console.log(data);
+
+    if (error) {
+        console.log(error.message);
+        res.json(error);
+    }
+
+    // return res.json(data);
+
+}
+
+const fetch_family_members = async (req, res) => {
+    const { user_id } = req.body;
+
+    const { data, error } = await supabase
+        .from("Family_Members")
+        .select(`
+            relation,
+            notes,
+            name,
+            age,
+            gender,
+            phoneNo,
+            email,
+            relation,
+            bloodGroup,
+            allergies
+        `)
+        .eq("user_id", user_id);
+
+    if (error) {
+        console.log(error);
+        return res.json(error);
+    }
+    console.log(data);
+    res.json(data);
+
+
+}
+
+const delete_family_member = async (req, res) => {
+    const { email, user_id } = req.body;
+
+    console.log(user_id, email);
+    const { data, error } = await supabase
+        .from('Family_Members')
+        .delete()
+        .eq('email', email)
+        .eq('user_id', user_id)
+
+    if(error){
+        console.log(error);
+        return res.json(error);
+    }
+
+    return res.status(200).json({ message: "Family member deleted successfully" });
+}
+
 export {
     addPatientProfile,
     getPatientProfile,
@@ -269,4 +352,7 @@ export {
     bookPatientAppointmentHandler,
     createAppointmentRequestHandler,
     listAppointmentRequestsForPatientHandler,
+    add_family_member,
+    fetch_family_members,
+    delete_family_member
 };

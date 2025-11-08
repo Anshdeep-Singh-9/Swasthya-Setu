@@ -536,6 +536,65 @@ const respondToAppointmentRequestController = async (req, res) => {
   }
 };
 
+const getPatientsInWard = async (req, res) => {
+  try {
+    const wardId = req.params?.wardId || req.query?.wardId;
+    if (!wardId) return res.status(400).json({ error: "wardId is required" });
+
+    const { data, error } = await supabase
+      .from("admissions")
+      .select("*")
+      .eq("ward_id", wardId)
+      .order("admission_date", { ascending: true });
+
+    if (error) return res.status(400).json({ error: error.message });
+    return res.status(200).json(data);
+  } catch (error) {
+    console.error("Get patients in ward error:", error);
+    return res.status(500).json({ error: "Internal Server Error" });
+  }
+};
+
+const dischargePatient = async (req, res) => {
+  try {
+    const { admissionId, wardId } = req.body;
+
+    if (!admissionId || !wardId) {
+      return res.status(400).json({ error: "admissionId and wardId are required" });
+    }
+
+    // Delete the admission record
+    const { error: deleteError } = await supabase
+      .from("admissions")
+      .delete()
+      .eq("id", admissionId);
+
+    if (deleteError) {
+      return res.status(400).json({ error: deleteError.message });
+    }
+
+    // Decrease ward occupancy by 1
+    const { data: ward } = await supabase
+      .from("bed_management")
+      .select("occupied")
+      .eq("id", wardId)
+      .single();
+
+    if (ward) {
+      await supabase
+        .from("bed_management")
+        .update({ occupied: Math.max(ward.occupied - 1, 0) })
+        .eq("id", wardId);
+    }
+
+    return res.status(200).json({ message: "Patient discharged successfully" });
+  } catch (error) {
+    console.error("Discharge patient error:", error);
+    return res.status(500).json({ error: "Internal Server Error" });
+  }
+};
+
+
 
 export {
   getDashboardStats,
@@ -558,4 +617,6 @@ export {
   respondToAppointmentRequestController,
   getReceptionistProfile,
   updateReceptionistProfile,
+  dischargePatient,
+  getPatientsInWard
 };

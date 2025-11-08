@@ -20,6 +20,8 @@ import {
   respondToAppointmentRequestController,
   getReceptionistProfile,
   updateReceptionistProfile,
+  getPatientsInWard,
+  dischargePatient
 } from "../controllers/receptionistController.js";
 
 const router = express.Router();
@@ -52,5 +54,7 @@ router.put("/billing/update-status", updateInvoiceStatus);
 
 router.get("/beds/status", getBedStatus);
 router.post("/beds/admit", admitPatientToBed);
+router.get("/beds/:wardId/patients", getPatientsInWard);
+router.post("/beds/discharge", dischargePatient);
 
 export default router;

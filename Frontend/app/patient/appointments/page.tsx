@@ -589,157 +589,157 @@ export default function AppointmentsPage() {
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Book a new appointment</DialogTitle>
-            <DialogDescription>
-              Select your hospital, consultant, and an available time slot.
-            </DialogDescription>
-          </DialogHeader>
+    <DialogHeader>
+      <DialogTitle>Book a new appointment</DialogTitle>
+      <DialogDescription>
+        Select your hospital, consultant, and an available time slot.
+      </DialogDescription>
+    </DialogHeader>
 
-          <form onSubmit={handleBookAppointment} className="space-y-6 pt-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* HOSPITAL DROPDOWN */}
-              <div className="space-y-2">
-                <Label htmlFor="hospital">Hospital</Label>
-                <Select
-                  value={selectedHospitalId}
-                  onValueChange={(value) => setSelectedHospitalId(value)}
-                  disabled={hospitalLoading || hospitals.length === 0}
-                >
-                  <SelectTrigger id="hospital">
-                    <SelectValue
-                      placeholder={
-                        hospitalLoading
-                          ? "Loading hospitals..."
-                          : hospitals.length
-                          ? "Select hospital"
-                          : "No hospitals available"
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {hospitals.map((h) => (
-                      <SelectItem key={h.id} value={h.id}>
-                        {h.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* DOCTOR DROPDOWN */}
-              <div className="space-y-2">
-                <Label htmlFor="doctor">Doctor</Label>
-                <Select
-                  value={selectedDoctorId}
-                  onValueChange={(value) => {
-                    setSelectedDoctorId(value);
-                    setAvailableSlots([]);
-                    setSelectedSlot("");
-                  }}
-                  disabled={
-                    doctorLoading ||
-                    doctorOptions.length === 0 ||
-                    !selectedHospitalId
-                  }
-                >
-                  <SelectTrigger id="doctor">
-                    <SelectValue
-                      placeholder={
-                        !selectedHospitalId
-                          ? "Select hospital first"
-                          : doctorLoading
-                          ? "Loading doctors..."
-                          : doctorOptions.length
-                          ? "Select doctor"
-                          : "No doctors available"
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {doctorOptions.map((doctor) => (
-                      <SelectItem key={doctor.id} value={doctor.id}>
-                        {doctor.name}
-                        {doctor.specialty ? ` · ${doctor.specialty}` : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* DATE PICKER */}
-            <div className="space-y-2">
-              <Label htmlFor="appointment-date">Date</Label>
-              <Input
-                id="appointment-date"
-                type="date"
-                value={selectedDate}
-                min={todayKey}
-                onChange={(event) => setSelectedDate(event.target.value)}
-                required
-              />
-            </div>
-
-            {/* TIME SLOT PICKER */}
-            <div className="space-y-2">
-              <Label htmlFor="appointment-time">Time</Label>
-              <Select
-                value={selectedSlot}
-                onValueChange={setSelectedSlot}
-                disabled={fetchingSlots || availableSlots.length === 0}
-              >
-                <SelectTrigger id="appointment-time">
-                  <SelectValue
-                    placeholder={
-                      fetchingSlots
-                        ? "Checking slots..."
-                        : availableSlots.length
-                        ? "Select time"
-                        : selectedDoctorId && selectedDate
-                        ? "No slots available"
-                        : "Select doctor and date first"
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {availableSlots.map((slot) => (
-                    <SelectItem key={slot} value={slot}>
-                      {toDisplayTime(slot)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {fetchingSlots && (
-                <p className="text-xs text-gray-500 flex items-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin" /> Fetching availability
-                </p>
-              )}
-            </div>
-
-            <div className="flex justify-end space-x-3 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowBookingModal(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                className="healthcare-gradient"
-                disabled={
-                  fetchingSlots ||
-                  !selectedSlot ||
-                  !selectedDoctorId ||
-                  !selectedHospitalId
+    <form onSubmit={handleBookAppointment} className="space-y-6 pt-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* HOSPITAL DROPDOWN */}
+        <div className="space-y-2">
+          <Label htmlFor="hospital">Hospital</Label>
+          <Select
+            value={selectedHospitalId}
+            onValueChange={(value) => setSelectedHospitalId(value)}
+            disabled={hospitalLoading || hospitals.length === 0}
+          >
+            <SelectTrigger id="hospital">
+              <SelectValue
+                placeholder={
+                  hospitalLoading
+                    ? "Loading hospitals..."
+                    : hospitals.length
+                    ? "Select hospital"
+                    : "No hospitals available"
                 }
-              >
-                Confirm Booking
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {hospitals.map((h) => (
+                <SelectItem key={h.id} value={h.id}>
+                  {h.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* DOCTOR DROPDOWN */}
+        <div className="space-y-2">
+          <Label htmlFor="doctor">Doctor</Label>
+          <Select
+            value={selectedDoctorId}
+            onValueChange={(value) => {
+              setSelectedDoctorId(value);
+              setAvailableSlots([]);
+              setSelectedSlot("");
+            }}
+            disabled={
+              doctorLoading ||
+              doctorOptions.length === 0 ||
+              !selectedHospitalId
+            }
+          >
+            <SelectTrigger id="doctor">
+              <SelectValue
+                placeholder={
+                  !selectedHospitalId
+                    ? "Select hospital first"
+                    : doctorLoading
+                    ? "Loading doctors..."
+                    : doctorOptions.length
+                    ? "Select doctor"
+                    : "No doctors available"
+                }
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {doctorOptions.map((doctor) => (
+                <SelectItem key={doctor.id} value={doctor.id}>
+                  {doctor.name}
+                  {doctor.specialty ? ` · ${doctor.specialty}` : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* DATE PICKER */}
+      <div className="space-y-2">
+        <Label htmlFor="appointment-date">Date</Label>
+        <Input
+          id="appointment-date"
+          type="date"
+          value={selectedDate}
+          min={todayKey}
+          onChange={(event) => setSelectedDate(event.target.value)}
+          required
+        />
+      </div>
+
+      {/* TIME SLOT PICKER */}
+      <div className="space-y-2">
+        <Label htmlFor="appointment-time">Time</Label>
+        <Select
+          value={selectedSlot}
+          onValueChange={setSelectedSlot}
+          disabled={fetchingSlots || availableSlots.length === 0}
+        >
+          <SelectTrigger id="appointment-time">
+            <SelectValue
+              placeholder={
+                fetchingSlots
+                  ? "Checking slots..."
+                  : availableSlots.length
+                  ? "Select time"
+                  : selectedDoctorId && selectedDate
+                  ? "No slots available"
+                  : "Select doctor and date first"
+              }
+            />
+          </SelectTrigger>
+          <SelectContent>
+            {availableSlots.map((slot) => (
+              <SelectItem key={slot} value={slot}>
+                {toDisplayTime(slot)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {fetchingSlots && (
+          <p className="text-xs text-gray-500 flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin" /> Fetching availability
+          </p>
+        )}
+      </div>
+
+      <div className="flex justify-end space-x-3 pt-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setShowBookingModal(false)}
+        >
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          className="healthcare-gradient"
+          disabled={
+            fetchingSlots ||
+            !selectedSlot ||
+            !selectedDoctorId ||
+            !selectedHospitalId
+          }
+        >
+          Confirm Booking
+        </Button>
+      </div>
+    </form>
+  </DialogContent>
 
         </Dialog>
       </motion.div>

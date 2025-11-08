@@ -53,6 +53,10 @@ export default function ReceptionistBedPage() {
   const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
+  const [selectedWard, setSelectedWard] = useState<Ward | null>(null);
+  const [wardPatients, setWardPatients] = useState<any[]>([]);
+  const [wardPatientsLoading, setWardPatientsLoading] = useState(false);
+  const [viewModalOpen, setViewModalOpen] = useState(false);
 
   /* ------------------- NORMALIZE WARD DATA ------------------- */
   const normalizeWard = (raw: RawWard): Ward => {
@@ -102,6 +106,22 @@ export default function ReceptionistBedPage() {
     fetchBedStatus();
   }, []);
 
+  const fetchWardPatients = async (wardId: number) => {
+  setWardPatientsLoading(true);
+  try {
+    const res = await fetch(`${API_BASE}/receptionist/beds/${wardId}/patients`);
+    if (!res.ok) throw new Error("Failed to fetch ward patients");
+    const data = await res.json();
+    setWardPatients(data);
+  } catch (err: any) {
+    console.error("Error fetching ward patients:", err);
+    toast({ title: "Failed to load patients", description: err.message, variant: "destructive" });
+  } finally {
+    setWardPatientsLoading(false);
+  }
+};
+
+
 /* ------------------- ADMIT PATIENT ---------------------- */
 const handleNewAdmission = async (e: React.FormEvent<HTMLFormElement>) => {
   e.preventDefault();
@@ -150,6 +170,29 @@ const handleNewAdmission = async (e: React.FormEvent<HTMLFormElement>) => {
     setFormLoading(false);
   }
 };
+
+const handleDischarge = async (patientId: string, wardId: number) => {
+  if (!confirm("Are you sure you want to discharge this patient?")) return;
+
+  try {
+    const res = await fetch(`${API_BASE}/receptionist/beds/discharge`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ admissionId: patientId, wardId }),
+    });
+
+    const result = await res.json();
+    if (!res.ok) throw new Error(result.error || "Failed to discharge");
+
+    toast({ title: "Patient Discharged", description: result.message });
+    fetchWardPatients(wardId);
+    fetchBedStatus();
+  } catch (err: any) {
+    console.error("Discharge error:", err);
+    toast({ title: "Error", description: err.message, variant: "destructive" });
+  }
+};
+
 
   const getOccupancyPercent = (ward: Ward) =>
     ward.total > 0 ? (ward.occupied / ward.total) * 100 : 0;
@@ -284,9 +327,19 @@ const handleNewAdmission = async (e: React.FormEvent<HTMLFormElement>) => {
                     </p>
                   </div>
                   <Progress value={percent} className={isFull ? "bg-red-100" : ""} />
-                  <Button variant="outline" className="w-full mt-4" disabled>
+                  <Button
+                    variant="outline"
+                    className="w-full mt-4"
+                    onClick={() => {
+                      setSelectedWard(ward);
+                      setViewModalOpen(true);
+                      fetchWardPatients(ward.id);
+                    }}
+                  >
                     View Details
                   </Button>
+
+
                 </CardContent>
               </Card>
             );
@@ -295,6 +348,54 @@ const handleNewAdmission = async (e: React.FormEvent<HTMLFormElement>) => {
       )}
 
       <Toaster />
+
+      <Dialog open={viewModalOpen} onOpenChange={setViewModalOpen}>
+  <DialogContent className="sm:max-w-lg">
+    <DialogHeader>
+      <DialogTitle>
+        {selectedWard ? `Patients in ${selectedWard.name}` : "Ward Details"}
+      </DialogTitle>
+    </DialogHeader>
+
+    {wardPatientsLoading ? (
+      <div className="flex justify-center items-center py-6">
+        <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
+        <span className="ml-2">Loading patients...</span>
+      </div>
+    ) : wardPatients.length === 0 ? (
+      <p className="text-center text-gray-500 py-6">
+        No patients currently admitted in this ward.
+      </p>
+    ) : (
+      <div className="space-y-3 max-h-[400px] overflow-y-auto">
+        {wardPatients.map((p) => (
+          <Card key={p.id} className="border">
+            <CardContent className="flex justify-between items-center py-3">
+              <div>
+                <p className="font-semibold text-gray-900">{p.patient_name}</p>
+                <p className="text-sm text-gray-500">
+                  Admitted:{" "}
+                  {new Date(p.admission_date).toLocaleString("en-IN", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </p>
+              </div>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => handleDischarge(p.id, selectedWard!.id)}
+              >
+                Discharge
+              </Button>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    )}
+  </DialogContent>
+</Dialog>
+
     </motion.div>
   );
 }

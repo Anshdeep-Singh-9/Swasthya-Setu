@@ -15,6 +15,7 @@ import {
   listDoctorDirectory,
   createPrescription,
   analyzePrescription,
+  getPrescriptionsByPatientId,
 } from "../controllers/doctorController.js";
 
 const router = express.Router();
@@ -42,5 +43,6 @@ router.get("/:doctorId/consultations", listDoctorConsultations);
 
 router.post("/prescriptions", createPrescription);
 router.post("/prescriptions/:id/analyze", analyzePrescription);
+router.get("/prescriptions/:patientId", getPrescriptionsByPatientId);
 
 export default router;

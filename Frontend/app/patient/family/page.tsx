@@ -217,12 +217,29 @@ export default function FamilyMembersPage() {
       );
 
       if (response.data && !response.data.error) {
+        const newMemberData = {
+          ...newMember,
+          id: response.data.id,
+          age: parseInt(newMember.age, 10),
+          bloodGroup: newMember.bloodGroup.toUpperCase(),
+          phone: newMember.phone,
+          email: newMember.email,
+          medicalHistory: newMember.medicalHistory ? [newMember.medicalHistory] : [],
+          allergies: newMember.allergies.split(",").map((s) => s.trim()).filter(Boolean),
+          emergencyContact: newMember.emergencyContact,
+          avatar: newMember.name.split(" ").map((n: string) => n[0]).join(""),
+          lastCheckup: new Date().toISOString().split("T")[0],
+          upcomingAppointments: 0,
+        };
+        
+        setFamilyMembers(prev => [...prev, newMemberData]);
+        
         toast({
           title: "Family Member Added!",
           description: "New family member has been successfully added.",
         });
+        
         setShowAddModal(false);
-        fetchFamilyMembers();
         setNewMember({
           name: "",
           relation: "",

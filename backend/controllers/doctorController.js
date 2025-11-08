@@ -1,3 +1,5 @@
+import express from "express";
+import { listPrescriptionReports } from "../models/prescriptions.js";
 import {
   generateMeetingLink,
   saveMeetingLink,
@@ -18,6 +20,7 @@ import {
   updatePrescriptionWithAnalysis,
 } from "../models/doctor_models.js";
 import axios from "axios";
+import { supabaseAdmin } from "../lib/supabase.js";
 
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || "http://localhost:8000";
 
@@ -449,6 +452,37 @@ const listDoctorDirectory = async (req, res) => {
   }
 };
 
+ const getPrescriptionsByPatientId = async (req, res) => {
+  try {
+    const { patientId } = req.params;
+    if (!patientId) {
+      return res.status(400).json({ error: "Patient ID is required" });
+    }
+
+    const { data, error } = await supabaseAdmin
+      .from("prescriptions")
+      .select("*")
+      .eq("patient_id", patientId)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("List prescriptions by patient ID error:", error);
+      return res.status(500).json({ error: "Could not load prescriptions." });
+    }
+
+    // Normalize medications to always be an array
+    const normalized = (data || []).map((item) => ({
+      ...item,
+      medications: Array.isArray(item.medications) ? item.medications : [],
+    }));
+
+    return res.status(200).json(normalized);
+  } catch (error) {
+    console.error("Get prescriptions by patient ID handler error:", error);
+    return res.status(500).json({ error: "Internal Server Error" });
+  }
+};
+
 export {
   createMeetingLink,
   getDoctorProfileHandler,
@@ -465,4 +499,5 @@ export {
   listDoctorDirectory,
   createPrescription,
   analyzePrescription,
+  getPrescriptionsByPatientId,
 };

@@ -1,3 +1,5 @@
+// doctor_models.js (updated and corrected)
+
 import supabase from "../main_server.js";
 import { register_patient } from "./receptionist_models.js";
 import {
@@ -5,6 +7,8 @@ import {
   DEFAULT_DURATION_MINUTES,
   windowsOverlap,
 } from "../utils/appointmentTime.js";
+
+// =================== Utility Functions ===================
 
 const generateMeetingLink = (appointmentId) => {
   const roomName = `SwasthyaSetu-Consultation-${appointmentId}-${Date.now()}`;
@@ -20,12 +24,10 @@ const saveMeetingLink = async (appointmentId, meetingLink) => {
     .single();
 };
 
+// =================== Doctor Profile ===================
+
 const getDoctorProfile = async (doctorId) => {
-  return supabase
-    .from("Doctor_Profile")
-    .select("*")
-    .eq("id", doctorId)
-    .single();
+  return supabase.from("Doctor_Profile").select("*").eq("id", doctorId).single();
 };
 
 const updateDoctorProfile = async (doctorId, updates) => {
@@ -38,9 +40,7 @@ const updateDoctorProfile = async (doctorId, updates) => {
   if (updates.gender !== undefined) payload.gender = updates.gender;
   if (updates.age !== undefined) payload.age = updates.age;
 
-  if (Object.keys(payload).length === 0) {
-    return { data: null, error: null };
-  }
+  if (Object.keys(payload).length === 0) return { data: null, error: null };
 
   const { data, error } = await supabase
     .from("Doctor_Profile")
@@ -52,48 +52,53 @@ const updateDoctorProfile = async (doctorId, updates) => {
   return { data, error };
 };
 
+// =================== Doctor Analytics ===================
+
 const getDoctorAnalytics = async (doctorId) => {
-  const baseQuery = supabase.from("appointments");
+  try {
+    const baseQuery = supabase.from("appointments");
 
-  const thirtyDaysAgoIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .split("T")[0]; // only date part
 
-  const [totalResp, recentResp, patientResp] = await Promise.all([
-    baseQuery.select("id", { count: "exact", head: true }).eq("doctor_id", doctorId),
-    baseQuery.select("id", { count: "exact", head: true }).eq("doctor_id", doctorId).gte("appointment_date", thirtyDaysAgoIso),
-    baseQuery.select("patient_id, patient_name").eq("doctor_id", doctorId),
-  ]);
+    const [totalResp, recentResp, patientResp] = await Promise.all([
+      baseQuery
+        .select("id", { count: "exact", head: true })
+        .eq("doctor_id", doctorId),
+      baseQuery
+        .select("id", { count: "exact", head: true })
+        .eq("doctor_id", doctorId)
+        .gte("appointment_date", thirtyDaysAgo),
+      baseQuery.select("patient_id, patient_name").eq("doctor_id", doctorId),
+    ]);
 
-  if (totalResp.error) return { data: null, error: totalResp.error };
-  if (recentResp.error) return { data: null, error: recentResp.error };
+    if (totalResp.error) return { data: null, error: totalResp.error };
+    if (recentResp.error) return { data: null, error: recentResp.error };
 
-  let patientRows = patientResp.data || [];
-  let patientError = patientResp.error || null;
+    const patientRows = patientResp.data || [];
+    const uniquePatients = new Set();
 
-  if (patientError && patientError.message?.includes("patient_id")) {
-    const fallback = await baseQuery.select("patient_name").eq("doctor_id", doctorId);
-    patientRows = fallback.data || [];
-    patientError = fallback.error || null;
+    patientRows.forEach((row) => {
+      if (row.patient_id) uniquePatients.add(row.patient_id);
+      else if (row.patient_name)
+        uniquePatients.add(row.patient_name.trim().toLowerCase());
+    });
+
+    return {
+      data: {
+        totalAppointments: totalResp.count || 0,
+        recentAppointments: recentResp.count || 0,
+        totalUniquePatients: uniquePatients.size,
+      },
+      error: null,
+    };
+  } catch (error) {
+    return { data: null, error };
   }
-
-  if (patientError) {
-    return { data: null, error: patientError };
-  }
-
-  const uniquePatients = new Set();
-  patientRows.forEach((row) => {
-    if (row.patient_id) uniquePatients.add(row.patient_id);
-    else if (row.patient_name) uniquePatients.add(row.patient_name.trim().toLowerCase());
-  });
-
-  return {
-    data: {
-      totalAppointments: totalResp.count || 0,
-      recentAppointments: recentResp.count || 0,
-      totalUniquePatients: uniquePatients.size,
-    },
-    error: null,
-  };
 };
+
+// =================== Appointments ===================
 
 const ACTIVE_APPOINTMENT_STATUSES = ["confirmed", "pending", "in-progress"];
 
@@ -107,9 +112,7 @@ const autoCompleteExpiredAppointments = async (doctorId) => {
     .not("end_at", "is", null)
     .lte("end_at", nowIso);
 
-  if (error) {
-    console.error("autoCompleteExpiredAppointments error:", error);
-  }
+  if (error) console.error("autoCompleteExpiredAppointments error:", error);
 };
 
 const getDoctorAppointments = async (doctorId, options = {}) => {
@@ -119,20 +122,37 @@ const getDoctorAppointments = async (doctorId, options = {}) => {
     .from("appointments")
     .select("*")
     .eq("doctor_id", doctorId)
-    .order("start_at", { ascending: true })
-    .order("appointment_date", { ascending: true })
-    .order("appointment_time", { ascending: true });
+    .order("start_at", { ascending: true });
 
-  if (options.date) {
-    query = query.eq("appointment_date", options.date);
-  }
+  if (options.date) query = query.eq("appointment_date", options.date);
 
   const result = await query;
+  return { data: result.data || [], error: result.error || null };
+};
 
-  return {
-    data: result.data || [],
-    error: result.error || null,
-  };
+// =================== Appointment Creation ===================
+
+const resolvePatientDisplayName = async (patientId, providedName) => {
+  if (typeof providedName === "string" && providedName.trim().length)
+    return providedName.trim();
+
+  if (patientId) {
+    const { data, error } = await supabase
+      .from("Patient_Profile")
+      .select("firstName, lastName")
+      .eq("id", patientId)
+      .single();
+
+    if (!error && data) {
+      const fullName = [data.firstName, data.lastName]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+      if (fullName) return fullName;
+    }
+  }
+
+  return "Patient";
 };
 
 const createDoctorAppointment = async (doctorId, payload) => {
@@ -152,12 +172,18 @@ const createDoctorAppointment = async (doctorId, payload) => {
     durationMinutes,
   });
 
-  if (!startIso || !endIso) {
+  if (!startIso || !endIso)
     return {
       data: null,
       error: { message: "Invalid appointment date or time supplied." },
     };
+
+  // 🩺 FIX STARTS HERE
+  let resolvedPatientName = patientName;
+  if (!resolvedPatientName) {
+    resolvedPatientName = await resolvePatientDisplayName(patientId, patientName);
   }
+  // 🩺 FIX ENDS HERE
 
   const newWindow = { start: startIso, end: endIso };
 
@@ -168,9 +194,7 @@ const createDoctorAppointment = async (doctorId, payload) => {
     .eq("appointment_date", appointmentDate)
     .in("status", ACTIVE_APPOINTMENT_STATUSES);
 
-  if (sameDayError) {
-    return { data: null, error: sameDayError };
-  }
+  if (sameDayError) return { data: null, error: sameDayError };
 
   if (
     Array.isArray(sameDayAppointments) &&
@@ -184,14 +208,16 @@ const createDoctorAppointment = async (doctorId, payload) => {
   ) {
     return {
       data: null,
-      error: { message: "Selected slot is no longer available. Please choose another time." },
+      error: {
+        message: "Selected slot is no longer available. Please choose another time.",
+      },
     };
   }
 
   const insertBody = {
     doctor_id: doctorId,
     patient_id: patientId,
-    patient_name: patientName,
+    patient_name: resolvedPatientName || "Patient", // ✅ Always non-null
     appointment_date: appointmentDate,
     appointment_time: appointmentTime,
     start_at: startIso,
@@ -201,41 +227,55 @@ const createDoctorAppointment = async (doctorId, payload) => {
     created_at: new Date().toISOString(),
   };
 
-  const { data, error } = await supabase.from("appointments").insert([insertBody]).select().single();
+  const { data, error } = await supabase
+    .from("appointments")
+    .insert([insertBody])
+    .select()
+    .single();
+
   if (error) return { data: null, error };
 
   if (mode === "video") {
     const meetingLink = generateMeetingLink(data.id);
     const saveResult = await saveMeetingLink(data.id, meetingLink);
-    if (!saveResult.error) {
+    if (!saveResult.error)
       return { data: { ...data, meeting_link: meetingLink }, error: null };
-    }
   }
 
   return { data, error: null };
 };
 
+
+// =================== Appointment Updates ===================
+
 const updateDoctorAppointmentStatus = async (appointmentId, updates) => {
   const allowed = {};
 
   if (updates.status !== undefined) allowed.status = updates.status;
-  if (updates.meeting_link !== undefined) allowed.meeting_link = updates.meeting_link;
-  if (updates.appointment_date || updates.appointment_time || updates.duration_minutes) {
+  if (updates.meeting_link !== undefined)
+    allowed.meeting_link = updates.meeting_link;
+
+  if (
+    updates.appointment_date ||
+    updates.appointment_time ||
+    updates.duration_minutes
+  ) {
     const computed = computeAppointmentWindow({
       appointmentDate: updates.appointment_date,
       appointmentTime: updates.appointment_time,
-      durationMinutes: updates.duration_minutes || DEFAULT_DURATION_MINUTES,
+      durationMinutes:
+        updates.duration_minutes || DEFAULT_DURATION_MINUTES,
     });
+
     if (computed.startIso && computed.endIso) {
       allowed.start_at = computed.startIso;
       allowed.end_at = computed.endIso;
-      allowed.duration_minutes = updates.duration_minutes || DEFAULT_DURATION_MINUTES;
+      allowed.duration_minutes =
+        updates.duration_minutes || DEFAULT_DURATION_MINUTES;
     }
   }
 
-  if (Object.keys(allowed).length === 0) {
-    return { data: null, error: null };
-  }
+  if (Object.keys(allowed).length === 0) return { data: null, error: null };
 
   const { data, error } = await supabase
     .from("appointments")
@@ -247,6 +287,8 @@ const updateDoctorAppointmentStatus = async (appointmentId, updates) => {
   return { data, error };
 };
 
+// =================== Patients ===================
+
 const addPatientForDoctor = async (_doctorId, payload) => {
   const registration = await register_patient({
     firstName: payload.firstName,
@@ -257,18 +299,16 @@ const addPatientForDoctor = async (_doctorId, payload) => {
     age: payload.age || null,
   });
 
-  if (registration.error) {
+  if (registration.error)
     return { data: null, error: registration.error };
-  }
 
   return { data: registration.data, error: null };
 };
 
 const buildPatientList = async (doctorId) => {
   const appointmentResult = await getDoctorAppointments(doctorId);
-  if (appointmentResult.error) {
+  if (appointmentResult.error)
     return { data: null, error: appointmentResult.error };
-  }
 
   const patientsMap = new Map();
   (appointmentResult.data || []).forEach((row) => {
@@ -284,7 +324,10 @@ const buildPatientList = async (doctorId) => {
       status: row.status || "confirmed",
     };
 
-    if (!existing.lastVisit || (row.appointment_date && row.appointment_date > existing.lastVisit)) {
+    if (
+      !existing.lastVisit ||
+      (row.appointment_date && row.appointment_date > existing.lastVisit)
+    ) {
       existing.lastVisit = row.appointment_date;
       existing.status = row.status || existing.status;
     }
@@ -292,52 +335,16 @@ const buildPatientList = async (doctorId) => {
     patientsMap.set(key, existing);
   });
 
-  const withIds = Array.from(patientsMap.values()).filter((patient) => patient.id);
-  if (withIds.length) {
-    const { data, error } = await supabase
-      .from("Patient_Profile")
-      .select("id, firstName, lastName, email, phone_no, gender, age")
-      .in(
-        "id",
-        withIds.map((p) => p.id)
-      );
-
-    if (!error && data) {
-      const profileMap = new Map(data.map((item) => [item.id, item]));
-      patientsMap.forEach((patient, key) => {
-        if (patient.id && profileMap.has(patient.id)) {
-          const profile = profileMap.get(patient.id);
-          patientsMap.set(key, {
-            ...patient,
-            firstName: profile.firstName || patient.firstName,
-            lastName: profile.lastName || patient.lastName,
-            fullName: `${profile.firstName || ""} ${profile.lastName || ""}`.trim() || patient.fullName,
-            email: profile.email || "",
-            phone: profile.phone_no || "",
-            gender: profile.gender || null,
-            age: profile.age || null,
-          });
-        }
-      });
-    }
-  }
-
-  const list = Array.from(patientsMap.values()).sort((a, b) => {
-    if (!a.lastVisit && !b.lastVisit) return 0;
-    if (!a.lastVisit) return 1;
-    if (!b.lastVisit) return -1;
-    return a.lastVisit < b.lastVisit ? 1 : -1;
-  });
-
-  return { data: list, error: null };
+  return { data: Array.from(patientsMap.values()), error: null };
 };
 
 const getDoctorPatients = (doctorId) => buildPatientList(doctorId);
 
+// =================== Prescriptions / Records ===================
+
 const formatPatientName = (patientLike = {}) => {
-  const patient = patientLike && typeof patientLike === "object" ? patientLike : {};
-  const first = patient.firstName?.trim?.() ?? "";
-  const last = patient.lastName?.trim?.() ?? "";
+  const first = patientLike?.firstName?.trim?.() ?? "";
+  const last = patientLike?.lastName?.trim?.() ?? "";
   const full = `${first} ${last}`.trim();
   return full || "Patient";
 };
@@ -364,9 +371,7 @@ const getDoctorRecords = async (doctorId) => {
     .eq("doctor_id", doctorId)
     .order("created_at", { ascending: false });
 
-  if (error) {
-    return { data: null, error };
-  }
+  if (error) return { data: null, error };
 
   const records = (data || []).map((row) => ({
     id: row.id,
@@ -380,6 +385,8 @@ const getDoctorRecords = async (doctorId) => {
 
   return { data: records, error: null };
 };
+
+// =================== Dashboard Summary ===================
 
 const getDoctorDashboardSummary = async (doctorId) => {
   const [profile, analytics, appointments] = await Promise.all([
@@ -404,44 +411,24 @@ const getDoctorDashboardSummary = async (doctorId) => {
       meetingLink: row.meeting_link || null,
     }));
 
-  const recentPatientsMap = new Map();
-  (appointments.data || []).forEach((row) => {
-    const key = row.patient_id || row.patient_name || `apt-${row.id}`;
-    const lastVisit = row.appointment_date || "";
-    const name = row.patient_name || "Unknown Patient";
-    const existing = recentPatientsMap.get(key) || { id: row.patient_id || null, name, lastVisit, status: row.status || "confirmed" };
-    if (!existing.lastVisit || (lastVisit && lastVisit > existing.lastVisit)) {
-      existing.lastVisit = lastVisit;
-      existing.status = row.status || existing.status;
-    }
-    recentPatientsMap.set(key, existing);
-  });
-
-  const recentPatients = Array.from(recentPatientsMap.values())
-    .sort((a, b) => {
-      if (!a.lastVisit && !b.lastVisit) return 0;
-      if (!a.lastVisit) return 1;
-      if (!b.lastVisit) return -1;
-      return a.lastVisit < b.lastVisit ? 1 : -1;
-    })
-    .slice(0, 6);
-
   return {
     data: {
       profile: profile.data,
       stats: analytics.data,
       todayAppointments,
-      recentPatients,
     },
     error: null,
   };
 };
 
+// =================== Other Helpers ===================
+
 const getDoctorConsultations = async (doctorId) => {
   const appointments = await getDoctorAppointments(doctorId);
   if (appointments.error) return appointments;
-
-  const consultations = (appointments.data || []).filter((row) => !!row.meeting_link);
+  const consultations = (appointments.data || []).filter(
+    (row) => !!row.meeting_link
+  );
   return { data: consultations, error: null };
 };
 
@@ -452,16 +439,18 @@ const listDoctorsDirectory = async ({ hospitalId } = {}) => {
     .order("firstName", { ascending: true })
     .order("lastName", { ascending: true });
 
-  if (hospitalId) {
-    query = query.eq("hospital_id", hospitalId);
-  }
+  if (hospitalId) query = query.eq("hospital_id", hospitalId);
 
   const { data, error } = await query;
   return { data, error };
 };
 
 const savePrescription = async (prescriptionData) => {
-  const { data, error } = await supabase.from("prescriptions").insert([prescriptionData]).select();
+  const { data, error } = await supabase
+    .from("prescriptions")
+    .insert([prescriptionData])
+    .select()
+    .single();
   return { data, error };
 };
 
@@ -484,9 +473,44 @@ const updatePrescriptionWithAnalysis = async (prescriptionId, analysisData) => {
     .from("prescriptions")
     .update({ ai_analysis: analysisData })
     .eq("id", prescriptionId)
-    .select();
-
+    .select()
+    .single();
   return { data, error };
+};
+
+// =================== Exports ===================
+
+//
+// ✅ FIXED FUNCTION — FETCH PRESCRIPTIONS BY PATIENT ID
+//
+const getPrescriptionsByPatientId = async (req, res) => {
+  try {
+    const { patientId } = req.params;
+    if (!patientId) {
+      return res.status(400).json({ error: "Patient ID is required" });
+    }
+
+    const { data, error } = await supabase
+      .from("prescriptions")
+      .select("*")
+      .eq("patient_id", patientId)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("List prescriptions by patient ID error:", error);
+      return res.status(500).json({ error: "Could not load prescriptions." });
+    }
+
+    const normalized = (data || []).map((row) => ({
+      ...row,
+      medications: Array.isArray(row.medications) ? row.medications : [],
+    }));
+
+    return res.status(200).json(normalized);
+  } catch (error) {
+    console.error("Get prescriptions by patient ID handler error:", error);
+    return res.status(500).json({ error: "Internal Server Error" });
+  }
 };
 
 export {
@@ -507,4 +531,5 @@ export {
   savePrescription,
   getPrescriptionById,
   updatePrescriptionWithAnalysis,
+  getPrescriptionsByPatientId, // ✅ Added export
 };

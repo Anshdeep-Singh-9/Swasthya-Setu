@@ -400,6 +400,7 @@ const signinReceptionist = async (req, res) => {
 const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
+    console.log(email);
     if (!email) return res.status(400).json({ error: "Email is required" });
 
     const patient = await supabase
@@ -407,6 +408,7 @@ const forgotPassword = async (req, res) => {
       .select("id")
       .eq("email", email)
       .single();
+      
     const doctor = await supabase
       .from("Doctor_Profile")
       .select("id")
@@ -417,6 +419,8 @@ const forgotPassword = async (req, res) => {
       .select("id")
       .eq("email", email)
       .single();
+
+      console.log(patient);
 
     if (!patient.data && !doctor.data && !receptionist.data) {
       return res

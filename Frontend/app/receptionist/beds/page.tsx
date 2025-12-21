@@ -57,7 +57,7 @@ export default function ReceptionistBedPage() {
   const [wardPatients, setWardPatients] = useState<any[]>([]);
   const [wardPatientsLoading, setWardPatientsLoading] = useState(false);
   const [viewModalOpen, setViewModalOpen] = useState(false);
-  const [appointmentPatients, setAppointmentPatients] = useState<{ id: string; name: string }[]>([]);
+  const [appointmentPatients, setAppointmentPatients] = useState<{ id: string; name: string; status?: string; appointmentDate?: string }[]>([]);
   const [appointmentLoading, setAppointmentLoading] = useState(false);
 
   /* ------------------- NORMALIZE WARD DATA ------------------- */

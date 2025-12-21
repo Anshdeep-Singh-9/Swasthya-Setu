@@ -104,11 +104,13 @@ const renderAnalysis = (analysis?: any | null) => {
           {analysis.summary_header}
         </div>
       ) : null}
-      {analysis.report_sections?.map((section:any) => (
+      {analysis.report_sections?.map((section:any) => {
+        const color = section.color as "red" | "yellow" | "green";
+        return (
         <div key={section.title} className="rounded-lg border border-slate-100 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold text-slate-900">{section.title}</p>
-            <Badge className={TRIAGE_COLORS[section.color]}>
+            <Badge className={TRIAGE_COLORS[color]}>
               {section.color === "red" ? "Critical" : section.color === "yellow" ? "Attention" : "Info"}
             </Badge>
           </div>
@@ -121,7 +123,8 @@ const renderAnalysis = (analysis?: any | null) => {
             ))}
           </ul>
         </div>
-      ))}
+        );
+      })}
       {analysis.disclaimers?.length ? (
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-muted-foreground">
           {analysis.disclaimers.join(" ")}
